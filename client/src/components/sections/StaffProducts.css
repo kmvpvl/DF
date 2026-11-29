@@ -37,6 +37,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+  gap: 0.3em;
 }
 
 .product-description-field {
@@ -89,7 +90,7 @@
 
 .chapters-editor-list {
   display: flex;
-  gap: 1em;
+  gap: .5em;
 }
 
 .chapters-editor-item {

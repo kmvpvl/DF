@@ -23,6 +23,28 @@ export interface IMLStringEditorState {
   viewMode: ViewModeCode;
   curLanguageIndex?: string;
   lines: number;
+  valueVersion: number;
+  clipboardError?: string;
+}
+
+function isIMLString(value: unknown): value is IMLString {
+  if (typeof value === 'string') return true;
+  if (
+    typeof value !== 'object' ||
+    value === null ||
+    Array.isArray(value) ||
+    !('default' in value) ||
+    !('ts' in value) ||
+    typeof value.default !== 'string' ||
+    typeof value.ts !== 'object' ||
+    value.ts === null ||
+    Array.isArray(value.ts)
+  ) {
+    return false;
+  }
+  return Object.values(value.ts).every(
+    (translation) => typeof translation === 'string'
+  );
 }
 
 export default class MLStringEditor extends React.Component<
@@ -37,6 +59,7 @@ export default class MLStringEditor extends React.Component<
         : ViewModeCode.compact,
     curLanguageIndex: undefined,
     lines: this.props.lines !== undefined ? this.props.lines : 1,
+    valueVersion: 0,
   };
   compactEditRef?: RefObject<HTMLTextAreaElement> = React.createRef();
   compactNewLangRef?: RefObject<HTMLSelectElement> = React.createRef();
@@ -65,10 +88,77 @@ export default class MLStringEditor extends React.Component<
         : 'en,ru,sr'
     ).split(',');
   }
+  private copyValueToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(this.state.value));
+      this.setState({ clipboardError: undefined });
+    } catch (error) {
+      console.error('Failed to copy multilingual string JSON:', error);
+      this.setState({ clipboardError: 'Could not copy JSON to the clipboard.' });
+    }
+  };
+
+  private pasteValueFromClipboard = async () => {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch (error) {
+      console.error('Failed to read multilingual string JSON:', error);
+      this.setState({ clipboardError: 'Could not read the clipboard.' });
+      return;
+    }
+
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      this.setState({ clipboardError: 'Clipboard content is not valid JSON.' });
+      return;
+    }
+
+    if (!isIMLString(value)) {
+      this.setState({
+        clipboardError: 'Clipboard JSON is not a valid IMLString.',
+      });
+      return;
+    }
+
+    this.setState(
+      (state) => ({
+        value,
+        curLanguageIndex: undefined,
+        valueVersion: state.valueVersion + 1,
+        clipboardError: undefined,
+      }),
+      () => this.props.onChange?.(value)
+    );
+  };
+
+  private renderJsonTools(): React.ReactNode {
+    return (
+      <>
+        <div className="mlstring-editor-json-tools">
+          <span onClick={this.copyValueToClipboard}>
+            📤
+          </span>
+          <span onClick={this.pasteValueFromClipboard}>
+            📥
+          </span>
+        </div>
+        {this.state.clipboardError && (
+          <div className="mlstring-editor-json-error" role="alert">
+            {this.state.clipboardError}
+          </div>
+        )}
+      </>
+    );
+  }
+
   renderCompact(): React.ReactNode {
     const ret = (
       <div className="mlstring-editor-compact">
         <span>{this.props.caption}</span>
+        {this.renderJsonTools()}
         <span>
           {typeof this.state.value !== 'string' ? (
             <span
@@ -161,7 +251,7 @@ export default class MLStringEditor extends React.Component<
           name="mlstring-editor-compact-textarea"
           rows={this.state.lines}
           ref={this.compactEditRef}
-          key={this.state.curLanguageIndex}
+          key={`${this.state.valueVersion}-${this.state.curLanguageIndex}`}
           defaultValue={
             typeof this.state.value === 'string'
               ? (this.state.value as string)
@@ -212,10 +302,12 @@ export default class MLStringEditor extends React.Component<
         <div className="caption">{this.props.caption}</div>
         <div className="toolbar">
           <span onClick={this.addNewLanguage.bind(this)}>+</span>
+          {this.renderJsonTools()}
         </div>
         <div className="mlstring-editor-default">
           <textarea
             rows={this.state.lines}
+            key={`default-${this.state.valueVersion}`}
             defaultValue={
               typeof this.state.value === 'string'
                 ? (this.state.value as string)
@@ -242,7 +334,10 @@ export default class MLStringEditor extends React.Component<
         (this.state.value as any).ts !== undefined ? (
           new MLString(this.state.value).entries.map(
             (langString: any, idx: any) => (
-              <div className="mlstring-editor-value" key={idx}>
+              <div
+                className="mlstring-editor-value"
+                key={`${this.state.valueVersion}-${idx}`}
+              >
                 <div className="mlstring-editor-value-toolbar">
                   <span
                     data-value-index={idx}

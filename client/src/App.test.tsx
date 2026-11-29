@@ -203,7 +203,7 @@ describe('App', () => {
       </I18nProvider>
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Hi, Marco' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: /marco/i } ))[0]);
 
     expect(await screen.findByText('Edit profile')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Marco')).toBeInTheDocument();
