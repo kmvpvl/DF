@@ -189,11 +189,11 @@ export default class MLStringEditor extends React.Component<
                       ];
                       (nState.value as any).ts[event.currentTarget.value] = '';
                       nState.curLanguageIndex = event.currentTarget.value;
-                      this.setState(nState);
+                      this.setState(nState, ()=> {
+                        this.compactEditRef?.current?.focus();
+                      });
                       if (this.props.onChange !== undefined)
                         this.props.onChange(this.state.value);
-                      if (event.currentTarget.value !== '')
-                        this.compactEditRef?.current?.focus();
                     }}
                   >
                     <option key={-1}></option>
