@@ -38,7 +38,6 @@
 }
 
 .mlstring-editor-json-error {
-  grid-column: 1 / -1;
   color: #a52c22;
   font-size: 0.85rem;
 }

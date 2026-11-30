@@ -136,7 +136,7 @@ export default class MLStringEditor extends React.Component<
 
   private renderJsonTools(): React.ReactNode {
     return (
-      <>
+        this.state.clipboardError === undefined?
         <div className="mlstring-editor-json-tools">
           <span onClick={this.copyValueToClipboard}>
             📤
@@ -145,12 +145,15 @@ export default class MLStringEditor extends React.Component<
             📥
           </span>
         </div>
-        {this.state.clipboardError && (
-          <div className="mlstring-editor-json-error" role="alert">
+        :(
+          <div 
+            className="mlstring-editor-json-error" 
+            role="alert"
+            onClick={()=>this.setState({clipboardError: undefined})}
+          >
             {this.state.clipboardError}
           </div>
-        )}
-      </>
+        )
     );
   }
 
