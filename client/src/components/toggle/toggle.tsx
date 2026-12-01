@@ -2,29 +2,17 @@ import './toggle.css';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
 
 interface IToggleProps extends IProtoProps {
-  defaultChecked: boolean;
+  checked: boolean;
   onChange: (checked: boolean) => void;
 }
 
-interface IToggleState extends IProtoState {
-  checked: boolean;
-}
-
-export class Toggle extends Proto<IToggleProps, IToggleState> {
-  constructor(props: IToggleProps) {
-    super(props);
-    this.state = {
-      checked: props.defaultChecked,
-    };
-  }
-
+export class Toggle extends Proto<IToggleProps, IProtoState> {
   handleToggle = () => {
-    this.setState((prevState) => ({ checked: !prevState.checked }));
-    this.props.onChange(!this.state.checked);
+    this.props.onChange(!this.props.checked);
   };
 
   render() {
-    const { checked } = this.state;
+    const { checked } = this.props;
 
     return (
       <div className="toggle-component-toggle">

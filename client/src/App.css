@@ -1361,6 +1361,47 @@ main {
   padding: 0.55rem 0.75rem;
   font-size: 0.92rem;
 }
+.products-reset-filters {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff, var(--tiramisu-cream));
+  color: var(--primary);
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.products-reset-filters:not(:disabled):hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  box-shadow: var(--shadow);
+  transform: translateY(-1px);
+}
+.products-reset-filters:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.products-reset-filters:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.products-reset-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
 
 .products-grid {
   display: grid;
@@ -1505,6 +1546,40 @@ main {
   border-radius: 50%;
   background: currentColor;
   content: '';
+}
+.products-tag-filters {
+  justify-content: center;
+  margin: 0.65rem 0 0;
+}
+.product-tag-filter {
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+.product-tag-filter:hover {
+  transform: translateY(-1px);
+}
+.product-tag-filter.is-selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+}
+.product-tag-filter.is-selected::before {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  content: '✓';
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.product-tag-filter:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 .product-desc {
   font-size: 0.875rem;

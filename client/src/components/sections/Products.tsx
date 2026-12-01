@@ -5,8 +5,8 @@ import { ProductCard } from './ProductCard';
 import { IOrderProduct } from './Orders';
 import { Fragment } from 'react/jsx-runtime';
 import { Toggle } from '../toggle/toggle';
-import React from 'react';
 import { IChapter } from '@df/types/chapter';
+import { ITag } from '@df/types/tag';
 
 export const NESTED_PRODUCT_FIELDS = `
   # 1. Вариации товара (например: разные объемы или веса)
@@ -113,17 +113,38 @@ interface ProductsProps extends IProtoProps {
 
 interface ProductsState extends IProtoState {
   showOnlyInStock?: boolean;
+  selectedTags: string[];
+  searchQuery: string;
 }
 
-class Products extends Proto<ProductsProps, ProductsState> {
-  searchInputRef: React.RefObject<HTMLInputElement> = React.createRef();
+const getTagKey = (tag: ITag) =>
+  (typeof tag === 'string' ? tag : tag.default).trim();
 
+class Products extends Proto<ProductsProps, ProductsState> {
   state: ProductsState = {
     showOnlyInStock: false,
+    selectedTags: [],
+    searchQuery: '',
   };
 
   private handleAddClick = (product: IOrderProduct) => {
     this.props.onAddToBasket(product);
+  };
+
+  private toggleTag = (tag: string) => {
+    this.setState((prevState) => ({
+      selectedTags: prevState.selectedTags.includes(tag)
+        ? prevState.selectedTags.filter((selectedTag) => selectedTag !== tag)
+        : [...prevState.selectedTags, tag],
+    }));
+  };
+
+  private resetFilters = () => {
+    this.setState({
+      showOnlyInStock: false,
+      selectedTags: [],
+      searchQuery: '',
+    });
   };
 
   render() {
@@ -131,6 +152,23 @@ class Products extends Proto<ProductsProps, ProductsState> {
       (a, b) => a.sortOrder - b.sortOrder
     );
     const products = this.props.products;
+    const availableTags = new Map<string, string>();
+    products.forEach((product) => {
+      product.tags?.forEach((tag) => {
+        const key = getTagKey(tag);
+        const label = this.toString(tag).trim();
+        if (key && label && !availableTags.has(key)) {
+          availableTags.set(key, label);
+        }
+      });
+    });
+    const tagFilters = [...availableTags.entries()]
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, this.getLanguage()));
+    const hasActiveFilters =
+      Boolean(this.state.showOnlyInStock) ||
+      this.state.selectedTags.length > 0 ||
+      this.state.searchQuery.length > 0;
 
     return (
       <div id="products" className="products-section">
@@ -166,7 +204,7 @@ class Products extends Proto<ProductsProps, ProductsState> {
 
           <div className="products-search-toolbar">
             <Toggle
-              defaultChecked={this.state.showOnlyInStock ?? false}
+              checked={this.state.showOnlyInStock ?? false}
               onChange={(checked) =>
                 this.setState({ showOnlyInStock: checked })
               }
@@ -174,21 +212,59 @@ class Products extends Proto<ProductsProps, ProductsState> {
             <input
               placeholder={this.ML('Search products...').toString()}
               className="products-search-input"
-              ref={this.searchInputRef}
-              onChange={() => this.forceUpdate()}
+              value={this.state.searchQuery}
+              onChange={(event) =>
+                this.setState({ searchQuery: event.target.value })
+              }
               name="products-search-input"
               autoComplete="off"
             />
+            <button
+              type="button"
+              className="products-reset-filters"
+              onClick={this.resetFilters}
+              disabled={!hasActiveFilters}
+            >
+              <span className="products-reset-icon" aria-hidden="true">
+                ↻
+              </span>
+              {this.ML('Reset filters')}
+            </button>
           </div>
+          {tagFilters.length > 0 && (
+            <ul className="product-tags products-tag-filters">
+              {tagFilters.map(({ key, label }) => {
+                const isSelected = this.state.selectedTags.includes(key);
+                return (
+                  <li key={key}>
+                    <button
+                      type="button"
+                      className={`product-tag product-tag-filter ${isSelected ? 'is-selected' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => this.toggleTag(key)}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           {[...chapters, null].map((chapter, chapterId) => {
             let items =
               chapter === null
                 ? products.filter((p) => !p.chapters || p.chapters.length === 0)
                 : products.filter((p) => p.chapters?.includes(chapter.id));
-            if (this.searchInputRef.current?.value) {
-              const searchTerm =
-                this.searchInputRef.current.value.toLowerCase();
+            if (this.state.selectedTags.length > 0) {
+              items = items.filter((product) =>
+                product.tags?.some((tag) =>
+                  this.state.selectedTags.includes(getTagKey(tag))
+                )
+              );
+            }
+            if (this.state.searchQuery) {
+              const searchTerm = this.state.searchQuery.toLowerCase();
               items = items.filter((product) =>
                 JSON.stringify(product).toLowerCase().includes(searchTerm)
               );

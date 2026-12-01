@@ -2204,6 +2204,17 @@ Ne preporučujemo ponovno zagrevanje jela u mikrotalasnoj pećnici, jer mikrota
     ]),
   ],
   [
+    `Reset filters`,
+    new Map([
+      [`de`, undefined],
+      [`fr`, undefined],
+      [`es`, undefined],
+      [`ru`, 'Сбросить фильтры'],
+      [`it`, undefined],
+      [`sr`, 'Poništi filtere'],
+    ]),
+  ],
+  [
     `Terms of use, payment methods, and refund procedures`,
     new Map([
       [`de`, undefined],
