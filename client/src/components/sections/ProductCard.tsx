@@ -69,6 +69,10 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
 
   render() {
     const { product, onAddToBasket } = this.props;
+    const tags = (product.tags ?? [])
+      .map((tag) => this.toString(tag).trim())
+      .filter(Boolean);
+
     return (
       <div className="product-card">
         {product.photos && product.photos.length > 0 && (
@@ -85,6 +89,15 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
           </>
         )}
         <div className="product-name">{this.toString(product.name)}</div>
+        {tags.length > 0 && (
+          <ul className="product-tags">
+            {tags.map((tag, index) => (
+              <li key={`${tag}-${index}`} className="product-tag">
+                {tag}
+              </li>
+            ))}
+          </ul>
+        )}
         <div
           className="product-desc"
           dangerouslySetInnerHTML={{

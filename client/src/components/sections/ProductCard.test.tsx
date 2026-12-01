@@ -1,0 +1,36 @@
+/// <reference types="vitest/globals" />
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { PublicProductData } from '@df/types/product';
+import { ProductCard } from './ProductCard';
+
+describe('ProductCard', () => {
+  it('renders non-empty product tags in the current language', () => {
+    const product: PublicProductData = {
+      name: 'Vegetable soup',
+      isPublic: true,
+      variants: [],
+      stockBalances: [],
+      tags: [
+        { default: 'Spicy', ts: {} },
+        { default: 'Seasonal', ts: { en: 'In season' } },
+        { default: '   ', ts: {} },
+      ],
+    };
+
+    render(
+      <ProductCard
+        product={product}
+        onAddToBasket={() => {}}
+        showOnlyInStock={false}
+      />
+    );
+
+    expect(screen.getByText('Spicy')).toBeInTheDocument();
+    expect(screen.getByText('In season')).toBeInTheDocument();
+    expect(screen.queryByText('Seasonal')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.product-tag')).toHaveLength(2);
+  });
+});
