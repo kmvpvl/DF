@@ -1,5 +1,4 @@
 import { IMLString } from '@df/types/mlstring';
-import { MLString } from '../../mlstring';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
 import { MLSTRING_FIELDS } from '../../types/gql';
 import './StaffBatches.css';
@@ -271,9 +270,8 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
       this.setState({
         loading: false,
         products: (data.products as BatchProductOption[]).sort((a, b) =>
-          new MLString(a.name)
-            .toString()
-            .localeCompare(new MLString(b.name).toString())
+          (this.toString(a.name))
+          .localeCompare(this.toString(b.name))
         ),
         storageConditions: data.storageConditions as StorageConditionOption[],
         batches: data.batches as StaffBatchData[],
@@ -754,6 +752,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                     <label className="cj-label">
                       Variant
                       <select
+                        required
                         className="cj-select batch-select"
                         onClick={(event) =>
                           this.setState({

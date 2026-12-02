@@ -23,6 +23,8 @@ const INITIAL_QUERY = `
       variants {
         id
         label ${MLSTRING_FIELDS}
+        weight
+        weightUnit
       }
     }
   }
@@ -39,7 +41,12 @@ const CREATE_MOVEMENT_MUTATION = `
 interface MovementProduct {
   id: string;
   name: IMLString | string;
-  variants: { id: string; label: IMLString | string }[];
+  variants: { 
+    id: string; 
+    label: IMLString,     
+    weight: number;
+    weightUnit: string;
+ }[];
 }
 
 interface MovementBatch {
@@ -156,29 +163,6 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
     }
   }
 
-  private getProductName(product: { name: IMLString | string } | null): string {
-    if (!product) return '-';
-    if (typeof product.name !== 'string') {
-      return this.toString(product.name);
-    }
-    try {
-      return this.toString(JSON.parse(product.name));
-    } catch {
-      return product.name;
-    }
-  }
-
-  private getVariantLabel(productId: string): string[] {
-    return (
-      this.state.products.find((product) => product.id === productId)
-        ?.variants || []
-    ).map((variant) => {
-      return typeof variant.label === 'string'
-        ? variant.label
-        : variant.label.default;
-    });
-  }
-
   private handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     const quantity = Number(this.state.quantity);
@@ -247,7 +231,7 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
       typeFilter === 'ALL'
         ? movements
         : movements.filter((movement) => movement.type === typeFilter);
-    const variantLabels = this.getVariantLabel(this.state.productId);
+    const curProduct = this.state.products.find(p=> p.id === this.state.productId)
 
     return (
       <div className="section-inner tool-page-inner">
@@ -290,28 +274,29 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
               <option value="">Выберите товар</option>
               {products
                 .sort((a, b) =>
-                  this.getProductName(a).localeCompare(this.getProductName(b))
+                  this.toString(a.name).localeCompare(this.toString(b.name))
                 )
                 .map((product) => (
                   <option key={product.id} value={product.id}>
-                    {this.getProductName(product)}
+                    {this.toString(product.name)}
                   </option>
                 ))}
             </select>
           </label>
-          {variantLabels.length > 0 && (
+          {curProduct && curProduct.variants.length > 0 && (
             <label>
               <span>Вариант</span>
               <select
+                required
                 value={this.state.variantLabel}
                 onChange={(event: ChangeEvent<HTMLSelectElement>) =>
                   this.setState({ variantLabel: event.target.value })
                 }
               >
                 <option value="">Без варианта</option>
-                {variantLabels.map((label) => (
-                  <option key={label} value={label}>
-                    {label}
+                {curProduct?.variants.map(variant => (
+                  <option key={`${this.state.productId}_${typeof variant.label === "string"?variant.label:variant.label.default}`} value={typeof variant.label === "string"?variant.label:variant.label.default}>
+                    {`${this.toString(variant.label)} - ${variant.weight}${variant.weightUnit}`}
                   </option>
                 ))}
               </select>
@@ -438,7 +423,7 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
                   <tr key={movement.id}>
                     <td>{this.toLocalDate(movement.createdAt)}</td>
                     <td>{this.typeLabel(movement.type)}</td>
-                    <td>{this.getProductName(movement.product)}</td>
+                    <td>{this.toString(movement.product?.name)}</td>
                     <td>{movement.variantLabel || '-'}</td>
                     <td>{movement.batch?.numberStr || '-'}</td>
                     <td>{this.toFixed(movement.quantity)}</td>
