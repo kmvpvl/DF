@@ -184,6 +184,11 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
     prevProps: BasketDrawerProps,
     prevState: BasketDrawerState
   ) {
+    if (!prevProps.isOpen && this.props.isOpen) {
+      if (typeof window.gtag === 'function') {
+        window.gtag('event', 'view_cart');
+      }
+    }
     const checkoutSettingsChanged =
       prevProps.currentLocation !== this.props.currentLocation ||
       prevProps.companyInfo !== this.props.companyInfo ||
