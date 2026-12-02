@@ -5,6 +5,13 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import StaffBatches from './StaffBatches';
 
+function dateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -17,9 +24,18 @@ describe('StaffBatches', () => {
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test');
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
 
+    const expectedTo = new Date();
+    const expectedFrom = new Date(expectedTo);
+    expectedFrom.setDate(expectedFrom.getDate() - 6);
+    const requests: { query: string; variables?: Record<string, unknown> }[] =
+      [];
     const fetchMock = vi.fn(
       async (_input: RequestInfo | URL, init?: RequestInit) => {
-        const request = JSON.parse(String(init?.body)) as { query: string };
+        const request = JSON.parse(String(init?.body)) as {
+          query: string;
+          variables?: Record<string, unknown>;
+        };
+        requests.push(request);
         const data = request.query.includes('processMaps(')
           ? {
               processMaps: [
@@ -91,6 +107,18 @@ describe('StaffBatches', () => {
 
     render(<StaffBatches />);
     await screen.findByText('CC-12');
+    expect(requests[0].variables).toEqual({
+      fromDate: dateInputValue(expectedFrom),
+      toDate: dateInputValue(expectedTo),
+    });
+    fireEvent.change(screen.getByLabelText('Product'), {
+      target: { value: 'product-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    await screen.findByText('CC-12');
+    expect(requests[requests.length - 1].variables).toMatchObject({
+      productId: 'product-1',
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     expect(await screen.findByText(/Cream cake \(CC\)/)).toBeInTheDocument();

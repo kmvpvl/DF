@@ -242,9 +242,52 @@ export class BatchService {
         });
     }
 
-    static async getAll(ctx: GraphQLContext) {
+    static async getAll(
+        ctx: GraphQLContext,
+        fromDate?: string,
+        toDate?: string,
+        productId?: string
+    ) {
         await authorize(ctx, Role.EMPLOYEE);
+        const dateFilter: Prisma.DateTimeFilter = {};
+        if (fromDate) {
+            const parsedFrom = new Date(`${fromDate}T00:00:00`);
+            if (Number.isNaN(parsedFrom.getTime())) {
+                throw new Error('Invalid fromDate');
+            }
+            dateFilter.gte = parsedFrom;
+        }
+        if (toDate) {
+            const parsedTo = new Date(`${toDate}T23:59:59.999`);
+            if (Number.isNaN(parsedTo.getTime())) {
+                throw new Error('Invalid toDate');
+            }
+            dateFilter.lte = parsedTo;
+        }
+        if (!fromDate && !toDate) {
+            const defaultFrom = new Date();
+            defaultFrom.setDate(defaultFrom.getDate() - 6);
+            defaultFrom.setHours(0, 0, 0, 0);
+            dateFilter.gte = defaultFrom;
+            const defaultTo = new Date();
+            defaultTo.setHours(23, 59, 59, 999);
+            dateFilter.lte = defaultTo;
+        }
+        if (
+            dateFilter.gte &&
+            dateFilter.lte &&
+            dateFilter.gte > dateFilter.lte
+        ) {
+            throw new Error('fromDate must be before or equal to toDate');
+        }
+
         return await prisma.batch.findMany({
+            where: {
+                ...(productId ? { productId } : {}),
+                ...(Object.keys(dateFilter).length > 0
+                    ? { createdAt: dateFilter }
+                    : {}),
+            },
             include: {
                 product: true,
                 storageCondition: true,

@@ -4,7 +4,7 @@ import { MLSTRING_FIELDS } from '../../types/gql';
 import './StaffBatches.css';
 
 const INITIAL_QUERY = `
-  query {
+  query($fromDate: String, $toDate: String, $productId: ID) {
     products {
       id
       name ${MLSTRING_FIELDS}
@@ -20,7 +20,7 @@ const INITIAL_QUERY = `
       id
       name
     }
-    batches {
+    batches(fromDate: $fromDate, toDate: $toDate, productId: $productId) {
       id
       number
       numberStr
@@ -201,6 +201,9 @@ interface StaffBatchesState extends IProtoState {
   products: BatchProductOption[];
   storageConditions: StorageConditionOption[];
   batches: StaffBatchData[];
+  fromDate: string;
+  toDate: string;
+  productFilterId: string;
   loading: boolean;
   saving: boolean;
   previewLoading: boolean;
@@ -230,11 +233,33 @@ const INITIAL_FORM: BatchForm = {
   sampleCount: '0',
 };
 
+function getLocalDateInputValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getDefaultBatchDateRange(): { fromDate: string; toDate: string } {
+  const today = new Date();
+  const from = new Date(today);
+  from.setDate(from.getDate() - 6);
+  return {
+    fromDate: getLocalDateInputValue(from),
+    toDate: getLocalDateInputValue(today),
+  };
+}
+
 class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
+  private defaultDateRange = getDefaultBatchDateRange();
+
   state: StaffBatchesState = {
     products: [],
     storageConditions: [],
     batches: [],
+    fromDate: this.defaultDateRange.fromDate,
+    toDate: this.defaultDateRange.toDate,
+    productFilterId: '',
     loading: false,
     saving: false,
     previewLoading: false,
@@ -266,7 +291,11 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
         storageConditions: StorageConditionOption[];
         batches: StaffBatchData[];
         costSettings: { productMainProcessMaps?: string };
-      }>(INITIAL_QUERY);
+      }>(INITIAL_QUERY, {
+        fromDate: this.state.fromDate,
+        toDate: this.state.toDate,
+        productId: this.state.productFilterId || undefined,
+      });
       this.setState({
         loading: false,
         products: (data.products as BatchProductOption[]).sort((a, b) =>
@@ -711,6 +740,62 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
           {error && <div className="cj-error">{error}</div>}
           {notice && <div className="cj-success">{notice}</div>}
 
+          {!adding && !editingBatch && (
+            <div className="batch-filters">
+              <label className="cj-label">
+                From
+                <input
+                  className="cj-input material-input"
+                  type="date"
+                  value={this.state.fromDate}
+                  max={this.state.toDate || undefined}
+                  required
+                  onChange={(event) =>
+                    this.setState({ fromDate: event.target.value })
+                  }
+                />
+              </label>
+              <label className="cj-label">
+                To
+                <input
+                  className="cj-input material-input"
+                  type="date"
+                  value={this.state.toDate}
+                  min={this.state.fromDate || undefined}
+                  required
+                  onChange={(event) =>
+                    this.setState({ toDate: event.target.value })
+                  }
+                />
+              </label>
+              <label className="cj-label">
+                Product
+                <select
+                  className="cj-select batch-select"
+                  value={this.state.productFilterId}
+                  onChange={(event) =>
+                    this.setState({ productFilterId: event.target.value })
+                  }
+                >
+                  <option value="">All products</option>
+                  {products.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {this.toString(option.name)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => void this.fetchData()}
+                disabled={loading || !this.state.fromDate || !this.state.toDate}
+              >
+                Filter
+              </button>
+            </div>
+          )}
+
           {(adding || editingBatch) && (
             <form
               className="material-form batch-edit-form"
@@ -1033,7 +1118,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                 {batches.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="cj-empty">
-                      No batch records yet.
+                      No batches found for the selected filters.
                     </td>
                   </tr>
                 ) : (

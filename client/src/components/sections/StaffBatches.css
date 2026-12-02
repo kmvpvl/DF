@@ -2,6 +2,18 @@
   gap: 1rem;
 }
 
+.batch-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.batch-filters .cj-label {
+  min-width: 10rem;
+}
+
 .batch-form-section {
   display: flex;
   flex-direction: column;

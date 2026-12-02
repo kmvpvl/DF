@@ -263,8 +263,17 @@ const resolvers = {
             ctx: GraphQLContext
         ) => AddressService.getVerifiedDeliveryAddress(ctx),
 
-        batches: async (_: unknown, __: unknown, ctx: GraphQLContext) => {
-            return BatchService.getAll(ctx);
+        batches: async (
+            _: unknown,
+            args: { fromDate?: string; toDate?: string; productId?: string },
+            ctx: GraphQLContext
+        ) => {
+            return BatchService.getAll(
+                ctx,
+                args.fromDate,
+                args.toDate,
+                args.productId
+            );
         },
         certificateBatchOptions: async (
             _: unknown,

@@ -929,7 +929,7 @@ type Query {
     productsCsv: String!
     storageConditions: [StorageCondition!]!
     processMaps(productId: ID!): [ProcessMap!]!
-    batches: [Batch!]!
+    batches(fromDate: String, toDate: String, productId: ID): [Batch!]!
     certificateBatchOptions: [CertificateBatchOption!]!
     certificates: [Certificate!]!
     searchCertificates(input: SearchCertificatesInput!): [Certificate!]!
