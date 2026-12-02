@@ -839,7 +839,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                       <select
                         required
                         className="cj-select batch-select"
-                        onClick={(event) =>
+                        onChange={(event) =>
                           this.setState({
                             ...this.state,
                             form: {
