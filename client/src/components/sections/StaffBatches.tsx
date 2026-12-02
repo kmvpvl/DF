@@ -544,7 +544,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
         <ul className="batch-ingredients-list">
           {calculatedIngredients.map((ingredient) => (
             <li key={ingredient.id}>
-              {ingredient.name}: {this.toCurrency(ingredient.amount)}{' '}
+              {this.toString(ingredient.name)}: {this.toCurrency(ingredient.amount)}{' '}
               {ingredient.unit}
             </li>
           ))}
