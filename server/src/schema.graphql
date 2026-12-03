@@ -21,6 +21,29 @@ enum Role {
     SUPERVISOR
 }
 
+enum ConversationStatus {
+    OPEN
+    CLOSED
+}
+
+enum ConversationParticipantRole {
+    CUSTOMER
+    STAFF
+}
+
+enum BroadcastStatus {
+    DRAFT
+    SENDING
+    SENT
+    FAILED
+}
+
+enum BroadcastPushStatus {
+    NOT_SENT
+    SENT
+    FAILED
+}
+
 scalar JSON
 
 type MLString {
@@ -87,6 +110,79 @@ type Location {
     updatedAt: String
 }
 
+type CommunicationUser {
+    id: ID!
+    name: String!
+    fullName: String!
+}
+
+type ConversationProduct {
+    id: ID!
+    name: MLString!
+}
+
+type Conversation {
+    id: ID!
+    locationId: ID!
+    location: Location!
+    customer: CommunicationUser!
+    orderId: ID
+    order: Order
+    productId: ID
+    product: ConversationProduct
+    subject: String!
+    status: ConversationStatus!
+    participants: [ConversationParticipant!]!
+    messages(first: Int, before: DateTime): [Message!]!
+    lastMessageAt: DateTime!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+}
+
+type ConversationParticipant {
+    user: CommunicationUser!
+    role: ConversationParticipantRole!
+    lastReadAt: DateTime
+}
+
+type Message {
+    id: ID!
+    conversationId: ID!
+    sender: CommunicationUser!
+    body: String!
+    createdAt: DateTime!
+}
+
+type LocationSubscription {
+    locationId: ID!
+    userId: ID!
+    marketingOptIn: Boolean!
+    consentedAt: DateTime
+    revokedAt: DateTime
+    updatedAt: DateTime!
+}
+
+type BroadcastCampaign {
+    id: ID!
+    locationId: ID!
+    location: Location!
+    createdBy: CommunicationUser!
+    title: String!
+    body: String!
+    status: BroadcastStatus!
+    recipientsCount: Int!
+    sentAt: DateTime
+    createdAt: DateTime!
+    updatedAt: DateTime!
+}
+
+type BroadcastRecipient {
+    campaign: BroadcastCampaign!
+    deliveredAt: DateTime!
+    readAt: DateTime
+    pushStatus: BroadcastPushStatus!
+}
+
 type StockBalance {
     productId: String!
     locationId: String!
@@ -118,6 +214,29 @@ input CreateMovementInput {
     quantity: Float!
     targetLocationId: ID
     label: String
+}
+
+input StartConversationInput {
+    locationId: ID!
+    orderId: ID
+    productId: ID
+    subject: String!
+    message: String!
+}
+
+input CreateConversationInput {
+    locationId: ID!
+    customerUserId: ID!
+    orderId: ID
+    productId: ID
+    subject: String!
+    message: String!
+}
+
+input CreateBroadcastInput {
+    locationId: ID!
+    title: String!
+    body: String!
 }
 
 input CreateUserInput {
@@ -941,6 +1060,18 @@ type Query {
     orders(input: SearchOrderInput): [Order!]
     order(orderId: String!): Order
     getDraft: Order
+    conversations(
+        locationId: ID
+        status: ConversationStatus
+    ): [Conversation!]!
+    conversation(id: ID!): Conversation
+    myBroadcasts: [BroadcastRecipient!]!
+    broadcasts(
+        locationId: ID!
+        status: BroadcastStatus
+    ): [BroadcastCampaign!]!
+    broadcastCampaign(id: ID!): BroadcastCampaign
+    locationSubscription(locationId: ID!): LocationSubscription
     myVerifiedDeliveryAddress: VerifiedDeliveryAddress
     searchAddress(query: String!): [AddressSuggestion!]!
     estimateDelivery(lat: Float!, lon: Float!): RouteEstimate!
@@ -997,6 +1128,18 @@ type Mutation {
     updateCostSettings(input: UpdateCostSettingsInput!): CostSettings!
     createOrder(input: CreateOrderInput!): Order!
     updateOrder(input: UpdateOrderInput!): Order!
+    startConversation(input: StartConversationInput!): Conversation!
+    createConversation(input: CreateConversationInput!): Conversation!
+    sendMessage(conversationId: ID!, body: String!): Message!
+    markConversationRead(conversationId: ID!): Boolean!
+    closeConversation(conversationId: ID!): Conversation!
+    setLocationMarketingConsent(
+        locationId: ID!
+        marketingOptIn: Boolean!
+    ): LocationSubscription!
+    createBroadcast(input: CreateBroadcastInput!): BroadcastCampaign!
+    sendBroadcast(campaignId: ID!): BroadcastCampaign!
+    markBroadcastRead(campaignId: ID!): Boolean!
     draft(input: CreateOrderInput!): Order!
     hideProduct(productId: ID!): Product!
     publishProduct(productId: ID!): Product!

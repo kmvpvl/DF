@@ -45,13 +45,31 @@ Server runs on `http://localhost:5000`
 
 - GraphQL Playground: `http://localhost:5000/graphql`
 
-### Current Schema
+### Customer communication
 
-#### Queries
+- Customers create a thread with `startConversation`; `orderId` and `productId`
+  are optional. A linked order must belong to that customer and location, and a
+  linked product must belong to the location's company.
+- Staff can start a thread with `createConversation`. Both sides use
+  `sendMessage`; `conversations(locationId)` is staff-scoped, while
+  `conversations()` returns the signed-in customer's threads.
+- `markConversationRead` stores a per-participant read cursor, and
+  `closeConversation` closes a thread.
+- Staff with manager or administrator access create and send a
+  `BroadcastCampaign`. Only users opted into that location receive it.
+  Customers manage that preference with `setLocationMarketingConsent` and
+  read delivered campaigns through `myBroadcasts`.
+- Broadcasts are stored in the in-app inbox. Web-push delivery is attempted for
+  recipients with a push subscription; `BroadcastRecipient.pushStatus` reports
+  its result.
 
-- `hello: String` - Returns a greeting message
+The Prisma migration must be applied before using these operations:
 
-#### Example Query
+```bash
+npm run prisma:migrate
+```
+
+#### Example query
 
 ```graphql
 query {
@@ -64,7 +82,7 @@ Response:
 ```json
 {
     "data": {
-        "hello": "Hello from GraphQL!"
+        "hello": "DolceForte API"
     }
 }
 ```
