@@ -162,7 +162,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
           )}
           {isStaffUser && (
             <button className="nav-link"
-              onClick={()=> window.navigation.reload()}
+              onClick={()=> window.location.reload()}
             >Reload</button>
           )}
           {user && (
