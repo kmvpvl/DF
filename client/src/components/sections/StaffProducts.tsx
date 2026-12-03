@@ -1340,9 +1340,8 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
         chapters: IChapter[];
       }>(PRODUCTS_QUERY);
       const products = data.products.sort((a, b) =>
-        new MLString(a.name)
-          .toString()
-          .localeCompare(new MLString(b.name).toString())
+        this.toString(a.name)
+          .localeCompare(this.toString(b.name))
       );
       this.setState(
         {
@@ -2101,9 +2100,8 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
             products: prevState.products
               .map((product) => (product.id === updated.id ? updated : product))
               .sort((a, b) =>
-                new MLString(a.name)
-                  .toString()
-                  .localeCompare(new MLString(b.name).toString())
+                this.toString(a.name)
+                  .localeCompare(this.toString(b.name))
               ),
           }),
           () => {
@@ -2197,9 +2195,8 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
           products: prevState.products
             .map((product) => (product.id === updated.id ? updated : product))
             .sort((a, b) =>
-              new MLString(a.name)
-                .toString()
-                .localeCompare(new MLString(b.name).toString())
+              this.toString(a.name)
+                .localeCompare(this.toString(b.name))
             ),
         }),
         () => {

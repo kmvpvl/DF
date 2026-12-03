@@ -62,7 +62,7 @@ main {
 .navbar-links {
   display: flex;
   list-style: none;
-  gap: 0.125rem;
+  gap: 0.3rem;
   flex: 1;
   justify-content: center;
 }
@@ -73,7 +73,7 @@ main {
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--text-light);
-  padding: 0.4rem 0.85rem;
+  padding: 0.2rem 0.2rem;
   border-radius: 6px;
   font-family: inherit;
   transition:
@@ -150,7 +150,7 @@ main {
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
+  gap: 0.3rem;
   flex-shrink: 0;
 }
 .language-select-wrap {
@@ -2086,7 +2086,7 @@ textarea.form-input {
     font-size: 1rem;
     letter-spacing: 0.06em;
   }
-  .navbar-links {
+  .navbar-links{
     display: none;
   }
   .navbar-tool-center {
@@ -2111,7 +2111,7 @@ textarea.form-input {
     display: none;
   }
   .navbar-right {
-    gap: 0.5rem;
+    gap: 0.2rem;
     align-items: baseline;
   }
   .navbar-tool .nav-home-btn {

@@ -160,6 +160,11 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               </button>
             )
           )}
+          {isStaffUser && (
+            <button className="nav-link"
+              onClick={()=> window.navigation.reload()}
+            >Reload</button>
+          )}
           {user && (
             <button className="nav-user-button" onClick={onUserClick}>
               <span className="nav-user">
