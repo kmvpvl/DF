@@ -16,6 +16,7 @@ import type {
 } from '@df/types/communication';
 import { GraphQLContext } from '../index.js';
 import { PushService } from './push.service.js';
+import type { IPushMessage } from '@df/types/pushes';
 
 const STAFF_ROLES = [Role.EMPLOYEE, Role.MANAGER, Role.ADMIN, Role.SUPERVISOR];
 const CAMPAIGN_ROLES = [Role.MANAGER, Role.ADMIN];
@@ -44,6 +45,203 @@ function hasPushSubscription(value: Prisma.JsonValue | null): boolean {
 }
 
 export class CommunicationService {
+    private static async notifyMessage(
+        ctx: GraphQLContext,
+        conversationId: string,
+        message: { senderId: string; body: string }
+    ): Promise<void> {
+        try {
+            const conversation = await ctx.prisma.conversation.findUnique({
+                where: { id: conversationId },
+                select: {
+                    id: true,
+                    locationId: true,
+                    customerUserId: true,
+                    orderId: true,
+                    subject: true,
+                    location: { select: { companyId: true } },
+                    customer: {
+                        select: {
+                            id: true,
+                            name: true,
+                            fullName: true,
+                            email: true,
+                            lang: true,
+                            pushSubscription: true,
+                        },
+                    },
+                },
+            });
+            if (!conversation) {
+                throw new Error('Conversation not found after saving message');
+            }
+
+            const fromCustomer =
+                message.senderId === conversation.customerUserId;
+            const destination = fromCustomer
+                ? conversation.orderId
+                    ? `/tool/Orders/${encodeURIComponent(conversation.orderId)}`
+                    : `/tool/Conversations/${encodeURIComponent(conversation.id)}`
+                : `/customer/Conversations/${encodeURIComponent(conversation.id)}`;
+            const sender = fromCustomer
+                ? conversation.customer
+                : await ctx.prisma.user.findFirst({
+                      where: { id: message.senderId, blocked: false },
+                      select: {
+                          id: true,
+                          name: true,
+                          fullName: true,
+                          email: true,
+                          lang: true,
+                          pushSubscription: true,
+                      },
+                  });
+            if (!sender) {
+                throw new Error('Message sender was not found');
+            }
+
+            const recipients = fromCustomer
+                ? await this.getStaffNotificationRecipients(
+                      ctx,
+                      conversation.locationId,
+                      conversation.location.companyId
+                  )
+                : [conversation.customer];
+            if (recipients.length === 0) {
+                console.error(
+                    `No staff notification recipients for conversation ${conversationId}`
+                );
+                return;
+            }
+            const pushMessage: IPushMessage = fromCustomer
+                ? {
+                      title: {
+                          default: `New message: ${conversation.subject}`,
+                          ts: {
+                            sr: `Nova poruka: ${conversation.subject}`,
+                            ru: `Новое сообщение: ${conversation.subject}`,
+                          },
+                      },
+                      body: { default: message.body, ts: {} },
+                  }
+                : {
+                      title: {
+                          default: 'New message from DolceForte',
+                          ts: {
+                            sr: 'Nova poruka od DolceForte',
+                            ru: 'Новое сообщение от DolceForte',
+                          },
+                      },
+                      body: { default: message.body, ts: {} },
+                  };
+            const emailSubject = fromCustomer
+                ? `New customer message: ${conversation.subject}`
+                : `New reply: ${conversation.subject}`;
+            const emailText = [
+                fromCustomer
+                    ? `New message from ${sender.fullName}`
+                    : 'You received a new message from DolceForte staff.',
+                '',
+                conversation.subject,
+                '',
+                message.body,
+            ].join('\n');
+
+            await Promise.all(
+                recipients.map(async (recipient) => {
+                    const deliveries: Promise<unknown>[] = [];
+                    if (recipient.email) {
+                        deliveries.push(
+                            Promise.resolve().then(() => {
+                                const origin =
+                                    process.env.ORIGIN_CLIENT_URL?.replace(
+                                        /\/+$/,
+                                        ''
+                                    );
+                                if (!origin) {
+                                    throw new Error(
+                                        'ORIGIN_CLIENT_URL is not configured'
+                                    );
+                                }
+                                return PushService.sendEmail(
+                                    recipient.email,
+                                    emailSubject,
+                                    `${emailText}\n\nOpen conversation: ${origin}${destination}`,
+                                    sender.email
+                                );
+                            })
+                        );
+                    }
+                    if (hasPushSubscription(recipient.pushSubscription)) {
+                        deliveries.push(
+                            PushService.send(
+                                recipient.id,
+                                pushMessage,
+                                destination,
+                                recipient.lang ?? undefined
+                            )
+                        );
+                    }
+
+                    const results = await Promise.allSettled(deliveries);
+                    results.forEach((result, index) => {
+                        if (result.status === 'rejected') {
+                            console.error(
+                                `Failed to deliver conversation notification (${index + 1}) to user ${recipient.id}:`,
+                                result.reason
+                            );
+                        }
+                    });
+                })
+            );
+        } catch (error) {
+            console.error(
+                `Failed to prepare conversation notification for ${conversationId}:`,
+                error
+            );
+        }
+    }
+
+    private static async getStaffNotificationRecipients(
+        ctx: GraphQLContext,
+        locationId: string,
+        companyId: string
+    ) {
+        const select = {
+            id: true,
+            name: true,
+            fullName: true,
+            email: true,
+            lang: true,
+            pushSubscription: true,
+        };
+        const [locationRoles, companyRoles] = await Promise.all([
+            ctx.prisma.userLocationRoles.findMany({
+                where: {
+                    locationId,
+                    role: { in: STAFF_ROLES },
+                    user: { blocked: false },
+                },
+                select: { user: { select } },
+            }),
+            ctx.prisma.userCompanyRoles.findMany({
+                where: {
+                    companyId,
+                    role: { in: STAFF_ROLES },
+                    user: { blocked: false },
+                },
+                select: { user: { select } },
+            }),
+        ]);
+        const recipients = new Map(
+            [...locationRoles, ...companyRoles].map(({ user }) => [
+                user.id,
+                user,
+            ])
+        );
+        return [...recipients.values()];
+    }
+
     private static async requireUser(ctx: GraphQLContext): Promise<string> {
         const userId = ctx.userId;
         if (!userId) throw new Error('Not authenticated');
@@ -233,6 +431,34 @@ export class CommunicationService {
         return this.includeConversation(ctx, conversation.id);
     }
 
+    static async conversationsForOrder(ctx: GraphQLContext, orderId: string) {
+        const order = await ctx.prisma.order.findUnique({
+            where: { id: orderId },
+            select: { id: true, locationId: true },
+        });
+        if (!order) throw new Error('Order not found');
+        await this.requireLocationRole(ctx, order.locationId, STAFF_ROLES);
+        return ctx.prisma.conversation.findMany({
+            where: { orderId },
+            include: {
+                location: true,
+                customer: {
+                    select: { id: true, name: true, fullName: true },
+                },
+                order: true,
+                product: { select: { id: true, name: true } },
+                participants: {
+                    include: {
+                        user: {
+                            select: { id: true, name: true, fullName: true },
+                        },
+                    },
+                },
+            },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        });
+    }
+
     static async messages(
         ctx: GraphQLContext,
         conversationId: string,
@@ -298,8 +524,18 @@ export class CommunicationService {
                     create: { senderId: userId, body },
                 },
             },
-            select: { id: true },
+            include: {
+                messages: {
+                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                    take: 1,
+                    select: { senderId: true, body: true },
+                },
+            },
         });
+        const firstMessage = conversation.messages?.[0];
+        if (firstMessage) {
+            await this.notifyMessage(ctx, conversation.id, firstMessage);
+        }
         return this.includeConversation(ctx, conversation.id);
     }
 
@@ -361,8 +597,18 @@ export class CommunicationService {
                 },
                 messages: { create: { senderId: staffId, body } },
             },
-            select: { id: true },
+            include: {
+                messages: {
+                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                    take: 1,
+                    select: { senderId: true, body: true },
+                },
+            },
         });
+        const firstMessage = conversation.messages?.[0];
+        if (firstMessage) {
+            await this.notifyMessage(ctx, conversation.id, firstMessage);
+        }
         return this.includeConversation(ctx, conversation.id);
     }
 
@@ -379,7 +625,7 @@ export class CommunicationService {
         const body = requiredText(rawBody, 'Message', MAX_MESSAGE_LENGTH);
         const now = new Date();
 
-        return ctx.prisma.$transaction(async (transaction) => {
+        const message = await ctx.prisma.$transaction(async (transaction) => {
             await transaction.conversationParticipant.upsert({
                 where: {
                     conversationId_userId: { conversationId, userId },
@@ -405,6 +651,8 @@ export class CommunicationService {
                 },
             });
         });
+        await this.notifyMessage(ctx, conversationId, message);
+        return message;
     }
 
     static async markConversationRead(

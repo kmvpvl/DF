@@ -6,6 +6,7 @@ import Products, {
   PUBLIC_PRODUCT_FIELDS,
   SLIM_PRODUCT_FIELDS,
 } from './components/sections/Products';
+import Conversation from './components/sections/Conversation';
 import Delivery from './components/sections/Delivery';
 import Contacts from './components/sections/Contacts';
 import Tool from './components/sections/Tool.tsx';
@@ -156,6 +157,12 @@ query {
 //interface AppProps extends Record<string, never>;
 interface AppProps extends IProtoProps {}
 
+interface ConversationTarget {
+  orderId?: string;
+  productId?: string;
+  subject: string;
+}
+
 interface AppState extends IProtoState {
   currentPage: string;
   activeChapter: string;
@@ -167,6 +174,8 @@ interface AppState extends IProtoState {
   authInitialSignupEntityType: 'INDIVIDUAL' | 'LEGAL_ENTITY';
   authEditingUser: User | null;
   pendingProduct: IOrderProduct | null;
+  pendingConversation: ConversationTarget | null;
+  conversationTarget: ConversationTarget | null;
   products: PublicProductData[];
   chapters: IChapter[];
   isPushSubscribedOnCurrentDevice: boolean;
@@ -210,6 +219,8 @@ class App extends Proto<AppProps, AppState> {
     authInitialSignupEntityType: 'INDIVIDUAL',
     authEditingUser: null,
     pendingProduct: null,
+    pendingConversation: null,
+    conversationTarget: null,
     products: [],
     chapters: [],
     isPushSubscribedOnCurrentDevice: false,
@@ -296,7 +307,9 @@ class App extends Proto<AppProps, AppState> {
     });
   };
 
-  private navigateTo = (path: '/tool' | '/' | '/customer') => {
+  private navigateTo = (
+    path: '/' | '/tool' | '/customer' | '/customer/Conversations'
+  ) => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
     }
@@ -374,7 +387,7 @@ class App extends Proto<AppProps, AppState> {
     }
   };
 
-  private async getReserves() {
+  private async getReserves(): Promise<IOrder | null> {
     const GET_RESERVES_BY_USER = `
     query Reserves {
       getDraft { 
@@ -417,7 +430,7 @@ class App extends Proto<AppProps, AppState> {
     }`;
     const data = await this.gql(GET_RESERVES_BY_USER, { state: 'DRAFT' });
     const order: IOrder = (data as any).getDraft;
-    if (!order) return;
+    if (!order) return null;
     this.setState(
       (prevState) => ({
         ...prevState,
@@ -428,6 +441,7 @@ class App extends Proto<AppProps, AppState> {
         this.setState({ isLoadingBasket: false });
       }
     );
+    return order;
   }
 
   private async reserveBasket(basket: IOrder) {
@@ -566,6 +580,7 @@ class App extends Proto<AppProps, AppState> {
     if (!this.state.user) {
       this.setState({
         pendingProduct: product,
+        pendingConversation: null,
         authOpen: true,
         authInitialTab: 'login',
         authInitialSignupEntityType: 'INDIVIDUAL',
@@ -577,14 +592,73 @@ class App extends Proto<AppProps, AppState> {
     this.addToBasket(product);
   };
 
+  private openConversation = (target: ConversationTarget) => {
+    if (!this.state.currentLocation) {
+      console.error('Cannot open a conversation without a selected location.');
+      return;
+    }
+    if (!this.state.user) {
+      this.setState({
+        pendingConversation: target,
+        authOpen: true,
+        authInitialTab: 'login',
+        authInitialSignupEntityType: 'INDIVIDUAL',
+        authEditingUser: null,
+        basketOpen: false,
+      });
+      return;
+    }
+    this.setState({ conversationTarget: target, basketOpen: false });
+  };
+
+  handleAskAboutProduct = (product: PublicProductData) => {
+    if (!product.id) {
+      console.error(
+        'Cannot start a product conversation without a product id.'
+      );
+      return;
+    }
+    const productName = this.toString(product.name);
+    this.openConversation({
+      productId: product.id,
+      subject: `${this.ML('Question about')} ${productName}`,
+    });
+  };
+
+  handleOpenOrderConversation = (orderId: string) => {
+    this.openConversation({
+      orderId,
+      subject:
+        `${this.ML('Question about order')} ${this.state.basket?.number ?? ''}`.trim(),
+    });
+  };
+
   handleLegalEntityCtaClick = () => {
     this.setState(
       {
         authOpen: true,
         basketOpen: false,
         pendingProduct: null,
+        pendingConversation: null,
         authInitialTab: 'signup',
         authInitialSignupEntityType: 'LEGAL_ENTITY',
+        authEditingUser: null,
+      },
+      () => {
+        this.getReserves();
+      }
+    );
+  };
+
+  handleCtaClick = () => {
+    this.setState(
+      {
+        authOpen: true,
+        basketOpen: false,
+        pendingProduct: null,
+        pendingConversation: null,
+        authInitialTab: 'signup',
+        authInitialSignupEntityType: 'INDIVIDUAL',
         authEditingUser: null,
       },
       () => {
@@ -602,6 +676,7 @@ class App extends Proto<AppProps, AppState> {
       authOpen: true,
       basketOpen: false,
       pendingProduct: null,
+      pendingConversation: null,
       authInitialTab: 'signup',
       authInitialSignupEntityType: this.state.user.entityType,
       authEditingUser: this.state.user,
@@ -610,6 +685,7 @@ class App extends Proto<AppProps, AppState> {
 
   handleAuthSuccess = (loggedInUser: User) => {
     this.sessionRestoreRequestId += 1;
+    const pendingConversation = this.state.pendingConversation;
     this.setState(
       () => ({
         user: loggedInUser,
@@ -620,7 +696,31 @@ class App extends Proto<AppProps, AppState> {
       }),
       () => {
         void this.refreshPushSubscriptionState(loggedInUser);
-        this.getReserves();
+        const reservesPromise = this.getReserves().catch((error: unknown) => {
+          console.error(
+            'Failed to restore the draft after authentication:',
+            error
+          );
+          return null;
+        });
+        if (pendingConversation?.orderId) {
+          void reservesPromise.then((draft) => {
+            this.setState({
+              conversationTarget: {
+                ...pendingConversation,
+                ...(pendingConversation.orderId && draft?.id
+                  ? { orderId: draft.id }
+                  : {}),
+              },
+              pendingConversation: null,
+            });
+          });
+        } else if (pendingConversation) {
+          this.setState({
+            conversationTarget: pendingConversation,
+            pendingConversation: null,
+          });
+        }
         if (this.state.pendingProduct) {
           const product = this.state.pendingProduct;
           this.addToBasket({
@@ -639,6 +739,7 @@ class App extends Proto<AppProps, AppState> {
     this.setState({
       authOpen: false,
       pendingProduct: null,
+      pendingConversation: null,
       authInitialTab: 'login',
       authInitialSignupEntityType: 'INDIVIDUAL',
       authEditingUser: null,
@@ -659,6 +760,10 @@ class App extends Proto<AppProps, AppState> {
 
   handleOpenHomePage = () => {
     this.navigateTo('/');
+  };
+
+  handleOpenCustomerConversations = () => {
+    this.navigateTo('/customer/Conversations');
   };
 
   handleToolChapterChange = (chapter: string) => {
@@ -956,6 +1061,7 @@ class App extends Proto<AppProps, AppState> {
           basketCount={basketCount}
           onUserClick={this.handleUserEditClick}
           onBasketClick={this.handleOpenBasket}
+          onCustomerClick={this.handleOpenCustomerConversations}
           onToolClick={this.handleOpenToolPage}
           onHomeClick={this.handleOpenHomePage}
           activeToolChapter={activeToolChapter}
@@ -1014,7 +1120,9 @@ class App extends Proto<AppProps, AppState> {
           ) : (
             <>
               <Home
+                user={this.state.user}
                 onLegalEntityCtaClick={this.handleLegalEntityCtaClick}
+                onCtaClick={this.handleCtaClick}
                 userEntityType={user?.entityType ?? null}
                 isLoggedIn={Boolean(user)}
                 isPushSubscribed={this.state.isPushSubscribedOnCurrentDevice}
@@ -1026,6 +1134,7 @@ class App extends Proto<AppProps, AppState> {
                 currentLocation={this.state.currentLocation}
                 companyInfo={this.state.companyInfo}
                 onAddToBasket={this.handleAddToBasket}
+                onAskAboutProduct={this.handleAskAboutProduct}
                 onLegalEntityCtaClick={this.handleLegalEntityCtaClick}
                 products={this.state.products}
                 chapters={this.state.chapters}
@@ -1115,6 +1224,7 @@ class App extends Proto<AppProps, AppState> {
           onDecreaseQty={this.handleDecreaseBasketItemQty}
           onRemoveItem={this.handleRemoveBasketItem}
           onSubmitOrder={this.handleSubmitOrder}
+          onOpenOrderConversation={this.handleOpenOrderConversation}
           isPushSubscribedOnCurrentDevice={
             this.state.isPushSubscribedOnCurrentDevice
           }
@@ -1124,6 +1234,17 @@ class App extends Proto<AppProps, AppState> {
           onOpenDeliveryRules={() => this.setState({ showDeliveryRules: true })}
           disableConrols={this.state.isLoadingBasket}
         />
+        {this.state.conversationTarget && (
+          <Conversation
+            user={user}
+            currentLocation={this.state.currentLocation}
+            orderId={this.state.conversationTarget.orderId}
+            productId={this.state.conversationTarget.productId}
+            initialSubject={this.state.conversationTarget.subject}
+            mode="modal"
+            onClose={() => this.setState({ conversationTarget: null })}
+          />
+        )}
         {this.state.showDeliveryRules && (
           <DeliveryRules
             onClose={() => this.setState({ showDeliveryRules: false })}

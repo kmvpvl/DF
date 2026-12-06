@@ -50,6 +50,7 @@ interface BasketDrawerProps extends IProtoProps {
   onDecreaseQty: (id: string, variantLabel?: string) => void;
   onRemoveItem: (id: string, variantLabel?: string) => void;
   onSubmitOrder: (payload: OrderPayload) => Promise<void>;
+  onOpenOrderConversation?: (orderId: string) => void;
   isPushSubscribedOnCurrentDevice?: boolean;
   onPushSubscribe: () => void | Promise<void>;
   onPushUnsubscribe?: () => void | Promise<void>;
@@ -683,6 +684,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
       return null;
     }
     const hasItems = Boolean(this.props.order?.products.length);
+    const orderId = this.props.order?.id;
     const isPickup = this.state.shippingMethod === 'PICKUP';
     const deliveryTariffUnavailable =
       !isPickup && this.state.routeEstimate?.deliveryCost === null;
@@ -728,24 +730,35 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
 
           {hasItems && (
             <div className="basket-order-top-action">
-              <button
-                className="btn-primary"
-                type="submit"
-                form="basket-order-form"
-                disabled={
-                  this.state.loading ||
-                  this.props.disableConrols ||
-                  !this.props.order?.id ||
-                  deliveryTariffUnavailable ||
-                  !this.state.agreedToRules
-                }
-              >
-                {this.state.loading
-                  ? this.ML('Sending order...')
-                  : plannedReadyLabel
-                    ? `${this.ML('Place order')} — ${plannedReadyLabel}`
-                    : this.ML('Place order')}
-              </button>
+              <div className="basket-order-actions">
+                <button
+                  className="btn-primary"
+                  type="submit"
+                  form="basket-order-form"
+                  disabled={
+                    this.state.loading ||
+                    this.props.disableConrols ||
+                    !this.props.order?.id ||
+                    deliveryTariffUnavailable ||
+                    !this.state.agreedToRules
+                  }
+                >
+                  {this.state.loading
+                    ? this.ML('Sending order...')
+                    : plannedReadyLabel
+                      ? `${this.ML('Place order')} — ${plannedReadyLabel}`
+                      : this.ML('Place order')}
+                </button>
+                {orderId && this.props.onOpenOrderConversation && (
+                  <button
+                    type="button"
+                    className="basket-conversation-button"
+                    onClick={() => this.props.onOpenOrderConversation?.(orderId)}
+                  >
+                    💬 {this.ML('Ask about this order')}
+                  </button>
+                )}
+              </div>
               <label className="basket-rules-agreement">
                 <input
                   type="checkbox"

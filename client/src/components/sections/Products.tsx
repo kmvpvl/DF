@@ -106,6 +106,7 @@ export const ALL_PRODUCT_FIELDS = `
 
 interface ProductsProps extends IProtoProps {
   onAddToBasket: (product: IOrderProduct) => void;
+  onAskAboutProduct?: (product: PublicProductData) => void;
   onLegalEntityCtaClick: () => void;
   products: PublicProductData[];
   chapters: IChapter[];
@@ -288,6 +289,7 @@ class Products extends Proto<ProductsProps, ProductsState> {
                           companyInfo={this.props.companyInfo} // Передаем пропсы для Proto
                           currentLocation={this.props.currentLocation}
                           onAddToBasket={this.handleAddClick}
+                          onAskAboutProduct={this.props.onAskAboutProduct}
                           showOnlyInStock={this.state.showOnlyInStock ?? false}
                         />
                       ) : (

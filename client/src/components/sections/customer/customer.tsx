@@ -2,8 +2,10 @@ import Proto, { IProtoProps, IProtoState } from '../../../proto';
 import './customer.css';
 import { SLIM_PRODUCT_FIELDS } from '../Products';
 import { IOrder } from '../Orders';
+import type { IConversation } from '@df/types/communication';
+import Conversation from '../Conversation';
 
-const CUSTOMER_CHAPTERS = ['Orders' /*, 'Conversations', 'Settings'*/];
+const CUSTOMER_CHAPTERS = ['Orders', 'Conversations'];
 const ORDER_QUERY_BY_ID = `
   query order ($orderId: String!) {
     order (orderId: $orderId) {
@@ -46,6 +48,31 @@ const ORDER_QUERY_BY_ID = `
   }
 `;
 
+const CUSTOMER_CONVERSATIONS_QUERY = `
+  query MyConversations {
+    conversations {
+      id
+      locationId
+      orderId
+      subject
+      status
+      lastMessageAt
+      createdAt
+      updatedAt
+      location { id name }
+      order { id number }
+      product { id name { default ts } }
+      messages(first: 1) {
+        id
+        conversationId
+        body
+        createdAt
+        sender { id name fullName }
+      }
+    }
+  }
+`;
+
 export interface ICustomerProps extends IProtoProps {
   chapter?: string;
   objectId?: string;
@@ -60,10 +87,14 @@ export interface ICustomerState extends IProtoState {
   order: IOrder | null;
   isOrderLoading: boolean;
   orderError: string;
+  conversations: IConversation[];
+  isConversationsLoading: boolean;
+  conversationsError: string;
 }
 
 export default class Customer extends Proto<ICustomerProps, ICustomerState> {
   private orderRequestId = 0;
+  private conversationsRequestId = 0;
 
   state: Readonly<ICustomerState> = {
     chapter: this.getChapterFromProps(),
@@ -71,6 +102,9 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
     order: null,
     isOrderLoading: false,
     orderError: '',
+    conversations: [],
+    isConversationsLoading: false,
+    conversationsError: '',
   };
 
   componentDidMount() {
@@ -78,7 +112,7 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       this.props.onLoginRequired();
       return;
     }
-    this.loadOrderForCurrentRoute();
+    this.loadDataForCurrentRoute();
   }
 
   componentDidUpdate(prevProps: Readonly<ICustomerProps>) {
@@ -99,22 +133,34 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
         order: null,
         isOrderLoading: false,
         orderError: '',
+        conversations: [],
+        isConversationsLoading: false,
+        conversationsError: '',
       });
     }
 
     if (userChanged && !this.props.user) {
       this.orderRequestId += 1;
-      this.setState({ order: null, isOrderLoading: false, orderError: '' });
+      this.conversationsRequestId += 1;
+      this.setState({
+        order: null,
+        isOrderLoading: false,
+        orderError: '',
+        conversations: [],
+        isConversationsLoading: false,
+        conversationsError: '',
+      });
       return;
     }
 
     if (userChanged || routeChanged) {
-      this.loadOrderForCurrentRoute();
+      this.loadDataForCurrentRoute();
     }
   }
 
   componentWillUnmount() {
     this.orderRequestId += 1;
+    this.conversationsRequestId += 1;
   }
 
   private getChapterFromProps() {
@@ -123,11 +169,69 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       : CUSTOMER_CHAPTERS[0];
   }
 
-  private loadOrderForCurrentRoute = () => {
+  private loadDataForCurrentRoute = () => {
     const chapter = this.getChapterFromProps();
     if (this.props.user && chapter === 'Orders' && this.props.objectId) {
       void this.fetchOrder(this.props.objectId);
     }
+    if (
+      this.props.user &&
+      chapter === 'Conversations' &&
+      !this.props.objectId
+    ) {
+      void this.fetchConversations();
+    }
+  };
+
+  private fetchConversations = async () => {
+    const requestId = ++this.conversationsRequestId;
+    this.setState({ isConversationsLoading: true, conversationsError: '' });
+    try {
+      const data = await this.gql<{ conversations: IConversation[] }>(
+        CUSTOMER_CONVERSATIONS_QUERY
+      );
+      if (requestId !== this.conversationsRequestId) return;
+      this.setState({
+        conversations: data.conversations ?? [],
+        isConversationsLoading: false,
+      });
+    } catch (error: unknown) {
+      if (requestId !== this.conversationsRequestId) return;
+      this.setState({
+        conversations: [],
+        isConversationsLoading: false,
+        conversationsError:
+          error instanceof Error
+            ? error.message
+            : this.ML('Failed to load conversations.'),
+      });
+    }
+  };
+
+  private navigateToChapter = (chapter: string) => {
+    const path = `/customer/${chapter}`;
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    this.orderRequestId += 1;
+    this.conversationsRequestId += 1;
+    this.setState({
+      chapter,
+      objectId: undefined,
+      order: null,
+      isOrderLoading: false,
+      orderError: '',
+      conversations: [],
+      isConversationsLoading: false,
+      conversationsError: '',
+    });
+    if (chapter === 'Conversations') void this.fetchConversations();
+  };
+
+  private openConversation = (conversationId: string) => {
+    const path = `/customer/Conversations/${conversationId}`;
+    window.history.pushState({}, '', path);
+    this.setState({ chapter: 'Conversations', objectId: conversationId });
   };
 
   private fetchOrder = async (orderId: string) => {
@@ -166,13 +270,82 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       window.history.pushState({}, '', path);
     }
     this.orderRequestId += 1;
+    this.conversationsRequestId += 1;
     this.setState({
       objectId: undefined,
       order: null,
       isOrderLoading: false,
       orderError: '',
+      conversations: [],
+      isConversationsLoading: false,
+      conversationsError: '',
     });
   };
+
+  private closeConversation = () => {
+    const path = '/customer/Conversations';
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    this.setState({ objectId: undefined });
+    void this.fetchConversations();
+  };
+
+  private renderConversations() {
+    if (this.state.isConversationsLoading) {
+      return (
+        <p className="customer-order-message" aria-live="polite">
+          {this.ML('Loading conversations...')}
+        </p>
+      );
+    }
+    if (this.state.conversationsError) {
+      return (
+        <p className="customer-order-message customer-order-error" role="alert">
+          {this.state.conversationsError}
+        </p>
+      );
+    }
+    if (this.state.conversations.length === 0) {
+      return (
+        <p className="customer-order-message">
+          {this.ML('You have no conversations yet.')}
+        </p>
+      );
+    }
+    return (
+      <ul className="customer-conversations-list">
+        {this.state.conversations.map((conversation) => (
+          <li key={conversation.id}>
+            <button
+              type="button"
+              className="customer-conversation-item"
+              onClick={() => this.openConversation(conversation.id)}
+            >
+              <span className="customer-conversation-item-main">
+                <strong>{conversation.subject}</strong>
+                <span>
+                  {conversation.order?.number
+                    ? `${this.ML('Order')} #${conversation.order.number}`
+                    : conversation.product
+                      ? this.toString(conversation.product.name)
+                      : conversation.location?.name}
+                </span>
+                {conversation.messages?.[0] && (
+                  <span className="customer-conversation-preview">
+                    {conversation.messages[0].body}
+                  </span>
+                )}
+              </span>
+              <time dateTime={conversation.lastMessageAt}>
+                {this.toLocalDate(conversation.lastMessageAt)}
+              </time>
+            </button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   private renderOrderDetails() {
     const order = this.state.order;
@@ -337,12 +510,15 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
             />
           </span>
           {CUSTOMER_CHAPTERS.map((chapter) => (
-            <span
+            <button
+              type="button"
               key={chapter}
               className={`customer-toolbar-chapter ${chapter === this.state.chapter ? 'is-active' : ''}`}
+              aria-current={chapter === this.state.chapter ? 'page' : undefined}
+              onClick={() => this.navigateToChapter(chapter)}
             >
               {this.ML(chapter)}
-            </span>
+            </button>
           ))}
           <button
             type="button"
@@ -358,6 +534,22 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
             this.state.chapter === 'Orders' &&
             this.state.objectId &&
             this.renderOrderDetails()}
+          {this.props.user &&
+            this.state.chapter === 'Conversations' &&
+            (this.state.objectId ? (
+              <Conversation
+                user={this.props.user}
+                currentLocation={this.props.currentLocation}
+                conversationId={this.state.objectId}
+                mode="full"
+                onClose={this.closeConversation}
+              />
+            ) : (
+              <section className="customer-conversations">
+                <h1>{this.ML('Conversations')}</h1>
+                {this.renderConversations()}
+              </section>
+            ))}
         </main>
       </div>
     );

@@ -178,6 +178,11 @@ const resolvers = {
             { id }: { id: string },
             ctx: GraphQLContext
         ) => CommunicationService.conversation(ctx, id),
+        conversationsForOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.conversationsForOrder(ctx, orderId),
         myBroadcasts: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
             CommunicationService.myBroadcasts(ctx),
         broadcasts: async (

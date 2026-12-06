@@ -123,6 +123,8 @@ describe('StaffOrders', () => {
           ],
         },
       }),
+    }).mockResolvedValueOnce({
+      json: async () => ({ data: { conversationsForOrder: [] } }),
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -251,6 +253,9 @@ describe('StaffOrders', () => {
         }),
       })
       .mockResolvedValueOnce({
+        json: async () => ({ data: { conversationsForOrder: [] } }),
+      })
+      .mockResolvedValueOnce({
         json: async () => ({
           data: {
             startOrderProduction: {
@@ -280,6 +285,6 @@ describe('StaffOrders', () => {
     expect(
       screen.getByText('Order moved to production. Email: sent; Push: sent.')
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

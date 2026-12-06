@@ -3,6 +3,8 @@ import Proto, { IProtoProps, IProtoState } from '../../proto';
 import { MLSTRING_FIELDS } from '../../types/gql';
 import { IOrder, OrderStatus } from './Orders';
 import { MLString } from '../../mlstring';
+import type { IConversation } from '@df/types/communication';
+import Conversation from './Conversation';
 
 interface IOrdersProps extends IProtoProps {
   objectId?: string;
@@ -48,6 +50,10 @@ interface IOrdersState extends IProtoState {
   error: string | null;
   notice: string | null;
   orders: IOrder[];
+  conversationsByOrder: Record<string, IConversation[]>;
+  loadingConversationsOrderId: string | null;
+  conversationErrors: Record<string, string>;
+  activeConversationId: string | null;
 }
 
 interface OrderNotificationResult {
@@ -96,6 +102,30 @@ const ORDERS_QUERY = `
         product {
           name ${MLSTRING_FIELDS}
         }
+      }
+    }
+  }
+`;
+
+const ORDER_CONVERSATIONS_QUERY = `
+  query OrderConversations($orderId: ID!) {
+    conversationsForOrder(orderId: $orderId) {
+      id
+      locationId
+      orderId
+      subject
+      status
+      lastMessageAt
+      createdAt
+      updatedAt
+      order { id number }
+      product { id name ${MLSTRING_FIELDS} }
+      messages(first: 1) {
+        id
+        conversationId
+        body
+        createdAt
+        sender { id name fullName }
       }
     }
   }
@@ -155,6 +185,10 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
     error: null,
     notice: null,
     orders: [],
+    conversationsByOrder: {},
+    loadingConversationsOrderId: null,
+    conversationErrors: {},
+    activeConversationId: null,
   };
 
   componentDidMount(): void {
@@ -163,7 +197,17 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
 
   componentDidUpdate(previousProps: IOrdersProps): void {
     if (previousProps.objectId !== this.props.objectId) {
-      this.setState({ expandedOrderId: this.props.objectId ?? null });
+      this.setState(
+        {
+          expandedOrderId: this.props.objectId ?? null,
+          activeConversationId: null,
+        },
+        () => {
+          if (this.props.objectId) {
+            void this.fetchOrderConversations(this.props.objectId);
+          }
+        }
+      );
     }
   }
 
@@ -171,11 +215,18 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
     this.setState({ loading: true, error: null, notice: null });
     try {
       const data = await this.gql<{ orders: IOrder[] }>(ORDERS_QUERY);
-      this.setState((previousState) => ({
-        orders: data.orders,
-        expandedOrderId: this.props.objectId ?? previousState.expandedOrderId,
-        loading: false,
-      }));
+      this.setState(
+        (previousState) => ({
+          orders: data.orders,
+          expandedOrderId: this.props.objectId ?? previousState.expandedOrderId,
+          loading: false,
+        }),
+        () => {
+          if (this.props.objectId) {
+            void this.fetchOrderConversations(this.props.objectId);
+          }
+        }
+      );
     } catch (error: unknown) {
       this.setState({
         loading: false,
@@ -338,6 +389,10 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
     const fromDate = createdFrom ? new Date(`${createdFrom}T00:00:00`) : null;
     const toDate = createdTo ? new Date(`${createdTo}T23:59:59.999`) : null;
 
+    if (this.props.objectId) {
+      return orders.filter((order) => order.id === this.props.objectId);
+    }
+
     return orders.filter((order) => {
       if (
         statusFilter === 'ACTIVE' &&
@@ -386,11 +441,161 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
   }
 
   private toggleOrderDetails = (orderId: string) => {
-    this.setState((previousState) => ({
-      expandedOrderId:
-        previousState.expandedOrderId === orderId ? null : orderId,
-    }));
+    this.setState(
+      (previousState) => ({
+        expandedOrderId:
+          previousState.expandedOrderId === orderId ? null : orderId,
+        activeConversationId:
+          previousState.expandedOrderId === orderId
+            ? null
+            : previousState.activeConversationId,
+      }),
+      () => {
+        if (this.state.expandedOrderId === orderId) {
+          void this.fetchOrderConversations(orderId);
+        }
+      }
+    );
   };
+
+  private fetchOrderConversations = async (orderId: string) => {
+    if (
+      this.state.conversationsByOrder[orderId] ||
+      this.state.loadingConversationsOrderId === orderId
+    ) {
+      return;
+    }
+    this.setState({
+      loadingConversationsOrderId: orderId,
+      conversationErrors: {
+        ...this.state.conversationErrors,
+        [orderId]: '',
+      },
+    });
+    try {
+      const data = await this.gql<{
+        conversationsForOrder: IConversation[];
+      }>(ORDER_CONVERSATIONS_QUERY, { orderId });
+      this.setState((previousState) => ({
+        conversationsByOrder: {
+          ...previousState.conversationsByOrder,
+          [orderId]: data.conversationsForOrder ?? [],
+        },
+        loadingConversationsOrderId:
+          previousState.loadingConversationsOrderId === orderId
+            ? null
+            : previousState.loadingConversationsOrderId,
+      }));
+    } catch (error: unknown) {
+      this.setState((previousState) => ({
+        loadingConversationsOrderId:
+          previousState.loadingConversationsOrderId === orderId
+            ? null
+            : previousState.loadingConversationsOrderId,
+        conversationErrors: {
+          ...previousState.conversationErrors,
+          [orderId]:
+            error instanceof Error
+              ? error.message
+              : this.ML('Failed to load conversations.'),
+        },
+      }));
+    }
+  };
+
+  private renderOrderConversations(order: IOrder) {
+    const orderId = order.id;
+    if (!orderId) return null;
+    const conversations = this.state.conversationsByOrder[orderId];
+    const error = this.state.conversationErrors[orderId];
+
+    return (
+      <section className="staff-order-conversations">
+        <h3>{this.ML('Conversations')}
+          <button
+            type="button"
+            className="product-question-button"
+            aria-label={`${this.ML('Ask about order')} ${order.number || ''}`}
+            disabled={!this.props.currentLocation}
+            onClick={() =>
+              this.setState({
+                activeConversationId:
+                  null
+              })
+            }
+          >
+            💬
+          </button>
+        </h3>
+        {this.state.loadingConversationsOrderId === orderId && (
+          <p aria-live="polite">{this.ML('Loading conversations...')}</p>
+        )}
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        {conversations && conversations.length === 0 && (
+          <p>{this.ML('No conversations for this order.')}</p>
+        )}
+        {conversations && conversations.length > 0 && (
+          <ol className="staff-order-conversation-list">
+            {conversations.map((conversation) => (
+              <li key={conversation.id}>
+                <button
+                  type="button"
+                  className="staff-order-conversation-item"
+                  aria-expanded={
+                    this.state.activeConversationId === conversation.id
+                  }
+                  onClick={() =>
+                    this.setState({
+                      activeConversationId:
+                        this.state.activeConversationId === conversation.id
+                          ? null
+                          : conversation.id,
+                    })
+                  }
+                >
+                  <span>
+                    <strong>{conversation.subject}</strong>
+                    {conversation.messages?.[0] && (
+                      <span>{conversation.messages[0].body}</span>
+                    )}
+                  </span>
+                  <time dateTime={conversation.createdAt}>
+                    {this.formatDate(conversation.createdAt)}
+                  </time>
+                </button>
+                {this.state.activeConversationId === conversation.id && (
+                  <Conversation
+                    user={this.props.user}
+                    currentLocation={this.props.currentLocation}
+                    conversationId={conversation.id}
+                    mode="compact"
+                    onClose={() =>
+                      this.setState({ activeConversationId: null })
+                    }
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+        {this.state.activeConversationId === null && (
+          <Conversation
+            user={this.props.user}
+            currentLocation={this.props.currentLocation}
+            conversationId={undefined}
+            mode="full"
+            onClose={() =>
+              this.setState({ activeConversationId: null })
+            }
+          />
+        )}
+      </section>
+    );
+  }
 
   private renderOrderDetails(order: IOrder) {
     const coordinates = order.deliveryLocation;
@@ -525,6 +730,7 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
             </tbody>
           </table>
         </div>
+        {this.renderOrderConversations(order)}
       </section>
     );
   }

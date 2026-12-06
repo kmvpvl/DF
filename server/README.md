@@ -53,8 +53,15 @@ Server runs on `http://localhost:5000`
 - Staff can start a thread with `createConversation`. Both sides use
   `sendMessage`; `conversations(locationId)` is staff-scoped, while
   `conversations()` returns the signed-in customer's threads.
+- `conversationsForOrder(orderId)` is staff-scoped and returns that order's
+  threads in chronological order.
 - `markConversationRead` stores a per-participant read cursor, and
   `closeConversation` closes a thread.
+- New messages trigger best-effort web-push and email notifications. Customer
+  messages link staff to the order when one is attached, otherwise to
+  `/tool/Conversations/<conversationId>`; staff replies link customers to
+  `/customer/Conversations/<conversationId>`. Set `ORIGIN_CLIENT_URL` for
+  absolute links in notification emails.
 - Staff with manager or administrator access create and send a
   `BroadcastCampaign`. Only users opted into that location receive it.
   Customers manage that preference with `setLocationMarketingConsent` and
@@ -115,6 +122,7 @@ Includes MySQL database service.
 
 - `PORT` - Server port (default: 5000)
 - `DATABASE_URL` - MySQL connection string
+- `ORIGIN_CLIENT_URL` - Public client origin used in email notification links
 
 ## Contributing
 
