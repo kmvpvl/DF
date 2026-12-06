@@ -1,16 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="sr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DolceForte | Desserts, Cheesecakes and Cheese in Pančevo</title>
+
+    <title>DolceForte | Dezerti, čizkejk i sirevi u Pančevu</title>
     <meta
       name="description"
-      content="DolceForte produces handcrafted desserts, cheesecakes, mascarpone, ricotta and cottage cheese in Pančevo, with delivery to Belgrade and surrounding areas."
-    />
-    <meta
-      name="keywords"
-      content="DolceForte, Pančevo desserts, cheesecake Pančevo, mascarpone Serbia, ricotta Serbia, cheese delivery Belgrade, catering desserts"
+      content="Domaći dezerti, čizkejkovi i zanatski sirevi (maskarpone, rikota) u Pančevu sa dostavom u Beograd i okolinu."
     />
     <meta name="author" content="DolceForte" />
     <meta name="application-name" content="DolceForte" />
@@ -20,21 +17,22 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="format-detection" content="telephone=no,address=no,email=no" />
 
-    <link rel="canonical" href="https://dolceforte.rs/" />
-    <link rel="alternate" href="https://dolceforte.rs/" hreflang="en" />
+    <link id="canonical-link" rel="canonical" href="https://dolceforte.rs/" />
     <link rel="alternate" href="https://dolceforte.rs/" hreflang="sr" />
-    <link rel="alternate" href="https://dolceforte.rs/" hreflang="ru" />
+    <link rel="alternate" href="https://dolceforte.rs" hreflang="en" />
+    <link rel="alternate" href="https://dolceforte.rs" hreflang="ru" />
     <link rel="alternate" href="https://dolceforte.rs/" hreflang="x-default" />
 
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="DolceForte" />
     <meta
       property="og:title"
-      content="DolceForte | Desserts, Cheesecakes and Cheese in Pančevo"
+      content="DolceForte | Dezerti, čizkejk i sirevi u Pančevu"
     />
     <meta
       property="og:description"
-      content="Italian and Russian style desserts, cheesecake and artisanal cheeses made fresh in Pančevo with delivery options for Belgrade and nearby areas."
+      content="Domaći italijanski i ruski dezerti, čizkejk i zanatski sirevi iz Pančeva sa dostavom za Beograd i okolinu."
     />
     <meta property="og:url" content="https://dolceforte.rs/" />
     <meta
@@ -42,18 +40,19 @@
       content="https://dolceforte.rs/assets/brand/logos/logo.png"
     />
     <meta property="og:image:alt" content="DolceForte logo" />
-    <meta property="og:locale" content="en_RS" />
-    <meta property="og:locale:alternate" content="sr_RS" />
+    <meta property="og:locale" content="sr_RS" />
+    <meta property="og:locale:alternate" content="en_RS" />
     <meta property="og:locale:alternate" content="ru_RU" />
 
+    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="DolceForte | Desserts, Cheesecakes and Cheese in Pančevo"
+      content="DolceForte | Dezerti, čizkejk i sirevi u Pančevu"
     />
     <meta
       name="twitter:description"
-      content="Order handcrafted desserts and cheeses from DolceForte in Pančevo with delivery in Belgrade and surrounding areas."
+      content="Domaći italijanski i ruski dezerti, čizkejk i zanatski sirevi iz Pančeva sa dostavom za Beograd i okolinu."
     />
     <meta
       name="twitter:image"
@@ -67,24 +66,77 @@
     <link rel="apple-touch-icon" href="/assets/brand/logos/logo.png" />
     <link rel="manifest" href="/site.webmanifest" />
 
+    <!-- Schema.org JSON-LD -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "FoodEstablishment",
+        "@type": ["Bakery", "FoodEstablishment"],
+        "@id": "https://dolceforte.rs",
         "name": "DolceForte",
         "url": "https://dolceforte.rs/",
+        "logo": "https://dolceforte.rs/assets/brand/logos/logo.png",
         "image": "https://dolceforte.rs/assets/brand/logos/logo.png",
-        "email": "sales@dolceforte.rs",
-        "telephone": "+381621478438",
+        "description": "Domaći dezerti, čizkejkovi i zanatski sirevi (maskarpone, rikota) u Pančevu sa dostavom u Beograd.",
+        "telephone": "+381-62-147-8438",
+        "priceRange": "$$",
+        "servesCuisine": [
+          "Desserts",
+          "Cheesecakes",
+          "Artisan Cheese",
+          "Italian Desserts",
+          "Soups",
+          "Main courses",
+          "Baking",
+          "Side dishes",
+          "Teas"
+        ],
         "address": {
           "@type": "PostalAddress",
-          "streetAddress": "Braće Jovanovića 99",
+          "streetAddress": "Braće Jovanoviča 99",
           "addressLocality": "Pančevo",
+          "postalCode": "26000",
           "addressCountry": "RS"
         },
-        "areaServed": ["Pančevo", "Belgrade"],
-        "servesCuisine": ["Desserts", "Cheesecake", "Dairy"],
-        "sameAs": []
+        "geo": {
+          "@type": "GeoCoordinates",
+          "latitude": 44.8764345,
+          "longitude": 20.6490108
+        },
+        "areaServed": [
+          {
+            "@type": "City",
+            "name": "Pančevo"
+          },
+          {
+            "@type": "City",
+            "name": "Beograd"
+          }
+        ],
+        "openingHoursSpecification": [
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": [
+              "Monday",
+              "Tuesday",
+              "Wednesday",
+              "Thursday",
+              "Friday",
+              "Saturday"
+            ],
+            "opens": "09:00",
+            "closes": "19:00"
+          },
+          {
+            "@type": "OpeningHoursSpecification",
+            "dayOfWeek": "Sunday",
+            "opens": "11:00",
+            "closes": "16:00"
+          }
+        ],
+        "sameAs": [
+          "https://instagram.com/dolceforte.pancevo/",
+          "https://facebook.com/profile.php?id=61588453347535"
+        ]
       }
     </script>
 
@@ -99,8 +151,61 @@
         dataLayer.push(arguments);
       }
       gtag('js', new Date());
-
       gtag('config', 'G-ZGPRBLC7ZG');
+    </script>
+
+    <!-- SEO & Language Init -->
+    <script>
+      (function () {
+        const supported = ['sr', 'en', 'ru'];
+        const defaultLang = 'sr';
+        const storageKey = 'dolceforte.language';
+
+        const params = new URLSearchParams(window.location.search);
+        const urlLang = params.get('lang');
+        const savedLang = localStorage.getItem(storageKey);
+        const browserLang = (navigator.language || '').slice(0, 2).toLowerCase();
+
+        let activeLang = defaultLang;
+        if (urlLang && supported.includes(urlLang)) {
+          activeLang = urlLang;
+        } else if (savedLang && supported.includes(savedLang)) {
+          activeLang = savedLang;
+        } else if (supported.includes(browserLang)) {
+          activeLang = browserLang;
+        }
+
+        document.documentElement.lang = activeLang;
+
+        const canonical = document.getElementById('canonical-link');
+        if (canonical) {
+          canonical.href =
+            activeLang === defaultLang
+              ? 'https://dolceforte.rs/'
+              : `https://dolceforte.rs{activeLang}`;
+        }
+
+        const seoMeta = {
+          sr: {
+            title: 'DolceForte | Dezerti, čizkejk i sirevi u Pančevu',
+            desc: 'Domaći dezerti, čizkejkovi i zanatski sirevi (maskarpone, rikota) u Pančevu sa dostavom u Beograd i okolinu.'
+          },
+          en: {
+            title: 'DolceForte | Desserts, Cheesecakes and Cheese in Pančevo',
+            desc: 'DolceForte produces handcrafted desserts, cheesecakes, mascarpone, ricotta and cottage cheese in Pančevo, with delivery to Belgrade and surrounding areas.'
+          },
+          ru: {
+            title: 'DolceForte | Десерты, чизкейки и сыры в Панчево',
+            desc: 'Домашние десерты, чизкейки, маскарпоне и рикотта в Панчево с доставкой в Белград и окрестности.'
+          }
+        };
+
+        document.title = seoMeta[activeLang].title;
+        const metaDesc = document.querySelector('meta[name="description"]');
+        if (metaDesc) {
+          metaDesc.setAttribute('content', seoMeta[activeLang].desc);
+        }
+      })();
     </script>
   </head>
   <body>

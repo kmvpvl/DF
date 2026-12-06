@@ -25,6 +25,14 @@ import { MovementService } from './services/movement.service.js';
 import { MovementType } from '@prisma/client';
 import { OrderService } from './services/order.service.js';
 import { PushService } from './services/push.service.js';
+import { CommunicationService } from './services/communication.service.js';
+import type {
+    BroadcastStatus,
+    ConversationStatus,
+    CreateBroadcastInput,
+    CreateConversationInput,
+    StartConversationInput,
+} from '@df/types/communication';
 import { CreateProductInput, UpdateProductInput } from '@df/types/product';
 import { CreateOrderInput, IOrderProduct } from '@df/types/order';
 import { CompanyService } from './services/company.service.js';
@@ -153,6 +161,48 @@ const resolvers = {
     },
     Query: {
         hello: () => 'DolceForte API',
+        conversations: async (
+            _: unknown,
+            {
+                locationId,
+                status,
+            }: {
+                locationId?: string;
+                status?: ConversationStatus;
+            },
+            ctx: GraphQLContext
+        ) =>
+            CommunicationService.conversations(ctx, locationId, status),
+        conversation: async (
+            _: unknown,
+            { id }: { id: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.conversation(ctx, id),
+        conversationsForOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.conversationsForOrder(ctx, orderId),
+        myBroadcasts: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CommunicationService.myBroadcasts(ctx),
+        broadcasts: async (
+            _: unknown,
+            {
+                locationId,
+                status,
+            }: { locationId: string; status?: BroadcastStatus },
+            ctx: GraphQLContext
+        ) => CommunicationService.broadcasts(ctx, locationId, status),
+        broadcastCampaign: async (
+            _: unknown,
+            { id }: { id: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.broadcastCampaign(ctx, id),
+        locationSubscription: async (
+            _: unknown,
+            { locationId }: { locationId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.locationSubscription(ctx, locationId),
         movements: async (
             _: unknown,
             { fromDate, toDate }: { fromDate?: string; toDate?: string },
@@ -481,6 +531,60 @@ const resolvers = {
             await AddressService.estimateDelivery(ctx, dest),
     },
     Mutation: {
+        startConversation: async (
+            _: unknown,
+            { input }: { input: StartConversationInput },
+            ctx: GraphQLContext
+        ) => CommunicationService.startConversation(ctx, input),
+        createConversation: async (
+            _: unknown,
+            { input }: { input: CreateConversationInput },
+            ctx: GraphQLContext
+        ) => CommunicationService.createConversation(ctx, input),
+        sendMessage: async (
+            _: unknown,
+            { conversationId, body }: { conversationId: string; body: string },
+            ctx: GraphQLContext
+        ) =>
+            CommunicationService.sendMessage(ctx, conversationId, body),
+        markConversationRead: async (
+            _: unknown,
+            { conversationId }: { conversationId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.markConversationRead(ctx, conversationId),
+        closeConversation: async (
+            _: unknown,
+            { conversationId }: { conversationId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.closeConversation(ctx, conversationId),
+        setLocationMarketingConsent: async (
+            _: unknown,
+            {
+                locationId,
+                marketingOptIn,
+            }: { locationId: string; marketingOptIn: boolean },
+            ctx: GraphQLContext
+        ) =>
+            CommunicationService.setMarketingConsent(
+                ctx,
+                locationId,
+                marketingOptIn
+            ),
+        createBroadcast: async (
+            _: unknown,
+            { input }: { input: CreateBroadcastInput },
+            ctx: GraphQLContext
+        ) => CommunicationService.createBroadcast(ctx, input),
+        sendBroadcast: async (
+            _: unknown,
+            { campaignId }: { campaignId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.sendBroadcast(ctx, campaignId),
+        markBroadcastRead: async (
+            _: unknown,
+            { campaignId }: { campaignId: string },
+            ctx: GraphQLContext
+        ) => CommunicationService.markBroadcastRead(ctx, campaignId),
         createMovement: async (
             _: unknown,
             { input }: { input: CreateMovementInput & { type: MovementType } },
@@ -1177,6 +1281,34 @@ const resolvers = {
     Movement: {
         createdAt: (user: { createdAt: Date | string }) => {
             return new Date(user.createdAt).toISOString();
+        },
+    },
+    Conversation: {
+        messages: (
+            parent: { id: string },
+            {
+                first,
+                before,
+            }: { first?: number | null; before?: string | null },
+            ctx: GraphQLContext
+        ) =>
+            CommunicationService.messages(
+                ctx,
+                parent.id,
+                first,
+                before
+            ),
+    },
+    BroadcastCampaign: {
+        recipientsCount: async (
+            campaign: { id: string; _count?: { recipients: number } },
+            _: unknown,
+            ctx: GraphQLContext
+        ) => {
+            if (campaign._count) return campaign._count.recipients;
+            return ctx.prisma.broadcastRecipient.count({
+                where: { campaignId: campaign.id },
+            });
         },
     },
     Company: {

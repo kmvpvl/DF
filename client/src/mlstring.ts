@@ -3028,3 +3028,333 @@ Ne preporučujemo ponovno zagrevanje jela u mikrotalasnoj pećnici, jer mikrota
     ]),
   ],
 ]);
+
+const communicationStrings: [string, Record<string, string>][] = [
+  [
+    'Conversation',
+    {
+      de: 'Unterhaltung',
+      fr: 'Conversation',
+      es: 'Conversación',
+      ru: 'Переписка',
+      it: 'Conversazione',
+      sr: 'Razgovor',
+    },
+  ],
+  [
+    'Question',
+    {
+      de: 'Frage',
+      fr: 'Question',
+      es: 'Pregunta',
+      ru: 'Вопрос',
+      it: 'Domanda',
+      sr: 'Pitanje',
+    },
+  ],
+  [
+    'Conversation not found.',
+    {
+      de: 'Unterhaltung nicht gefunden.',
+      fr: 'Conversation introuvable.',
+      es: 'Conversación no encontrada.',
+      ru: 'Переписка не найдена.',
+      it: 'Conversazione non trovata.',
+      sr: 'Razgovor nije pronađen.',
+    },
+  ],
+  [
+    'Failed to load conversation.',
+    {
+      de: 'Unterhaltung konnte nicht geladen werden.',
+      fr: 'Échec du chargement de la conversation.',
+      es: 'No se pudo cargar la conversación.',
+      ru: 'Не удалось загрузить переписку.',
+      it: 'Impossibile caricare la conversazione.',
+      sr: 'Učitavanje razgovora nije uspelo.',
+    },
+  ],
+  [
+    'Failed to send message.',
+    {
+      de: 'Nachricht konnte nicht gesendet werden.',
+      fr: 'Échec de l’envoi du message.',
+      es: 'No se pudo enviar el mensaje.',
+      ru: 'Не удалось отправить сообщение.',
+      it: 'Impossibile inviare il messaggio.',
+      sr: 'Slanje poruke nije uspelo.',
+    },
+  ],
+  [
+    'Please sign in to send a message.',
+    {
+      de: 'Bitte melden Sie sich an, um eine Nachricht zu senden.',
+      fr: 'Connectez-vous pour envoyer un message.',
+      es: 'Inicia sesión para enviar un mensaje.',
+      ru: 'Войдите, чтобы отправить сообщение.',
+      it: 'Accedi per inviare un messaggio.',
+      sr: 'Prijavite se da biste poslali poruku.',
+    },
+  ],
+  [
+    'A location must be selected.',
+    {
+      de: 'Ein Standort muss ausgewählt werden.',
+      fr: 'Un établissement doit être sélectionné.',
+      es: 'Debe seleccionarse una ubicación.',
+      ru: 'Необходимо выбрать точку.',
+      it: 'È necessario selezionare una sede.',
+      sr: 'Morate izabrati lokaciju.',
+    },
+  ],
+  [
+    'Customer support',
+    {
+      de: 'Kundenservice',
+      fr: 'Service client',
+      es: 'Atención al cliente',
+      ru: 'Поддержка клиентов',
+      it: 'Assistenza clienti',
+      sr: 'Korisnička podrška',
+    },
+  ],
+  [
+    'New conversation',
+    {
+      de: 'Neue Unterhaltung',
+      fr: 'Nouvelle conversation',
+      es: 'Nueva conversación',
+      ru: 'Новая переписка',
+      it: 'Nuova conversazione',
+      sr: 'Novi razgovor',
+    },
+  ],
+  [
+    'Loading conversation...',
+    {
+      de: 'Unterhaltung wird geladen...',
+      fr: 'Chargement de la conversation...',
+      es: 'Cargando conversación...',
+      ru: 'Загрузка переписки...',
+      it: 'Caricamento della conversazione...',
+      sr: 'Učitavanje razgovora...',
+    },
+  ],
+  [
+    'Close conversation',
+    {
+      de: 'Unterhaltung schließen',
+      fr: 'Fermer la conversation',
+      es: 'Cerrar conversación',
+      ru: 'Закрыть переписку',
+      it: 'Chiudi conversazione',
+      sr: 'Zatvori razgovor',
+    },
+  ],
+  [
+    'Subject',
+    {
+      de: 'Betreff',
+      fr: 'Sujet',
+      es: 'Asunto',
+      ru: 'Тема',
+      it: 'Oggetto',
+      sr: 'Naslov',
+    },
+  ],
+  [
+    'Send a message to start the conversation.',
+    {
+      de: 'Senden Sie eine Nachricht, um die Unterhaltung zu beginnen.',
+      fr: 'Envoyez un message pour démarrer la conversation.',
+      es: 'Envía un mensaje para iniciar la conversación.',
+      ru: 'Отправьте сообщение, чтобы начать переписку.',
+      it: 'Invia un messaggio per iniziare la conversazione.',
+      sr: 'Pošaljite poruku da biste započeli razgovor.',
+    },
+  ],
+  ['You', { de: 'Sie', fr: 'Vous', es: 'Tú', ru: 'Вы', it: 'Tu', sr: 'Vi' }],
+  [
+    'Conversation closed',
+    {
+      de: 'Unterhaltung geschlossen',
+      fr: 'Conversation fermée',
+      es: 'Conversación cerrada',
+      ru: 'Переписка закрыта',
+      it: 'Conversazione chiusa',
+      sr: 'Razgovor je zatvoren',
+    },
+  ],
+  [
+    'Write a message...',
+    {
+      de: 'Nachricht schreiben...',
+      fr: 'Écrire un message...',
+      es: 'Escribe un mensaje...',
+      ru: 'Напишите сообщение...',
+      it: 'Scrivi un messaggio...',
+      sr: 'Napišite poruku...',
+    },
+  ],
+  [
+    'Sending...',
+    {
+      de: 'Wird gesendet...',
+      fr: 'Envoi en cours...',
+      es: 'Enviando...',
+      ru: 'Отправка...',
+      it: 'Invio in corso...',
+      sr: 'Slanje...',
+    },
+  ],
+  [
+    'Send message',
+    {
+      de: 'Nachricht senden',
+      fr: 'Envoyer le message',
+      es: 'Enviar mensaje',
+      ru: 'Отправить сообщение',
+      it: 'Invia messaggio',
+      sr: 'Pošalji poruku',
+    },
+  ],
+  [
+    'Ask about',
+    {
+      de: 'Frage zu',
+      fr: 'Question sur',
+      es: 'Pregunta sobre',
+      ru: 'Вопрос о',
+      it: 'Informazioni su',
+      sr: 'Pitanje o',
+    },
+  ],
+  [
+    'Question about',
+    {
+      de: 'Frage zu',
+      fr: 'Question sur',
+      es: 'Pregunta sobre',
+      ru: 'Вопрос о',
+      it: 'Domanda su',
+      sr: 'Pitanje o',
+    },
+  ],
+  [
+    'Question about order',
+    {
+      de: 'Frage zur Bestellung',
+      fr: 'Question sur la commande',
+      es: 'Pregunta sobre el pedido',
+      ru: 'Вопрос о заказе',
+      it: 'Domanda sull’ordine',
+      sr: 'Pitanje o porudžbini',
+    },
+  ],
+  [
+    'Ask about this order',
+    {
+      de: 'Frage zu dieser Bestellung',
+      fr: 'Question sur cette commande',
+      es: 'Pregunta sobre este pedido',
+      ru: 'Задать вопрос о заказе',
+      it: 'Chiedi informazioni su questo ordine',
+      sr: 'Pitajte o ovoj porudžbini',
+    },
+  ],
+  [
+    'Failed to load conversations.',
+    {
+      de: 'Unterhaltungen konnten nicht geladen werden.',
+      fr: 'Échec du chargement des conversations.',
+      es: 'No se pudieron cargar las conversaciones.',
+      ru: 'Не удалось загрузить переписки.',
+      it: 'Impossibile caricare le conversazioni.',
+      sr: 'Učitavanje razgovora nije uspelo.',
+    },
+  ],
+  [
+    'Loading conversations...',
+    {
+      de: 'Unterhaltungen werden geladen...',
+      fr: 'Chargement des conversations...',
+      es: 'Cargando conversaciones...',
+      ru: 'Загрузка переписок...',
+      it: 'Caricamento delle conversazioni...',
+      sr: 'Učitavanje razgovora...',
+    },
+  ],
+  [
+    'You have no conversations yet.',
+    {
+      de: 'Sie haben noch keine Unterhaltungen.',
+      fr: 'Vous n’avez pas encore de conversations.',
+      es: 'Aún no tienes conversaciones.',
+      ru: 'У вас пока нет переписок.',
+      it: 'Non hai ancora conversazioni.',
+      sr: 'Još uvek nemate razgovora.',
+    },
+  ],
+  [
+    'No conversations for this order.',
+    {
+      de: 'Keine Unterhaltungen zu dieser Bestellung.',
+      fr: 'Aucune conversation pour cette commande.',
+      es: 'No hay conversaciones sobre este pedido.',
+      ru: 'По этому заказу нет переписок.',
+      it: 'Nessuna conversazione per questo ordine.',
+      sr: 'Nema razgovora za ovu porudžbinu.',
+    },
+  ],
+  [
+    'No conversations yet.',
+    {
+      de: 'Noch keine Unterhaltungen.',
+      fr: 'Aucune conversation pour le moment.',
+      es: 'Aún no hay conversaciones.',
+      ru: 'Переписок пока нет.',
+      it: 'Nessuna conversazione per ora.',
+      sr: 'Još uvek nema razgovora.',
+    },
+  ],
+  [
+    'General question',
+    {
+      de: 'Allgemeine Frage',
+      fr: 'Question générale',
+      es: 'Pregunta general',
+      ru: 'Общий вопрос',
+      it: 'Domanda generale',
+      sr: 'Opšte pitanje',
+    },
+  ],
+  [
+    'Select a conversation to view messages.',
+    {
+      de: 'Wählen Sie eine Unterhaltung aus, um Nachrichten anzuzeigen.',
+      fr: 'Sélectionnez une conversation pour afficher les messages.',
+      es: 'Selecciona una conversación para ver los mensajes.',
+      ru: 'Выберите переписку, чтобы посмотреть сообщения.',
+      it: 'Seleziona una conversazione per visualizzare i messaggi.',
+      sr: 'Izaberite razgovor da biste videli poruke.',
+    },
+  ],
+  [
+    'Login or register to ask the questions',
+    {
+      de: 'Melden Sie sich an oder registrieren Sie sich, um Fragen zu stellen',
+      fr: 'Connectez-vous ou inscrivez-vous pour poser des questions',
+      es: 'Inicia sesión o regístrate para hacer preguntas',
+      ru: 'Войдите или зарегистрируйтесь, чтобы задавать вопросы',
+      it: 'Accedi o registrati per fare domande',
+      sr: 'Prijavite se ili registrujte da biste postavili pitanja',
+    }
+  ]
+];
+
+for (const [source, translations] of communicationStrings) {
+  mlStrings.set(
+    source,
+    new Map<string, string | undefined>(Object.entries(translations))
+  );
+}

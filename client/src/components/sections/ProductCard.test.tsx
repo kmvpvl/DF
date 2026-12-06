@@ -1,8 +1,8 @@
 /// <reference types="vitest/globals" />
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { PublicProductData } from '@df/types/product';
 import { ProductCard } from './ProductCard';
 
@@ -32,5 +32,29 @@ describe('ProductCard', () => {
     expect(screen.getByText('In season')).toBeInTheDocument();
     expect(screen.queryByText('Seasonal')).not.toBeInTheDocument();
     expect(document.querySelectorAll('.product-tag')).toHaveLength(2);
+  });
+
+  it('offers a product question action beside the product name', () => {
+    const product: PublicProductData = {
+      id: 'product-1',
+      name: 'Tiramisu',
+      isPublic: true,
+      variants: [],
+      stockBalances: [],
+    };
+    const onAskAboutProduct = vi.fn();
+
+    render(
+      <ProductCard
+        product={product}
+        onAddToBasket={() => {}}
+        onAskAboutProduct={onAskAboutProduct}
+        currentLocation="location-1"
+        showOnlyInStock={false}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ask about Tiramisu' }));
+    expect(onAskAboutProduct).toHaveBeenCalledWith(product);
   });
 });

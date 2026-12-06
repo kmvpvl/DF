@@ -50,6 +50,11 @@ function resolveBrowserLanguage(availableLanguages: string[]): string | null {
 }
 
 function getInitialLanguage(availableLanguages: string[]): string {
+  const params = new URLSearchParams(window.location.search);
+  const urlLang = params.get('lang');
+
+  if (urlLang) return normalizeLanguage(urlLang);
+
   const savedLanguage = normalizeLanguage(
     localStorage.getItem(LOCAL_STORAGE_KEY) ?? ''
   );

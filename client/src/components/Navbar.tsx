@@ -8,6 +8,7 @@ interface NavbarProps extends IProtoProps {
   activeToolChapter: string;
   onUserClick: () => void;
   onBasketClick: () => void;
+  onCustomerClick: () => void;
   onToolClick: () => void;
   onHomeClick: () => void;
   onToolChapterChange: (chapter: string) => void;
@@ -61,6 +62,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
 
     const toolChapters = [
       'Orders',
+      'Conversations',
       'Batches',
       'Movements',
       'Products',
@@ -108,6 +110,11 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
                 </button>
               </li>
             ))}
+            {user && !isToolPage && (
+              <button className="nav-link" onClick={this.props.onCustomerClick}>
+                {this.ML('Conversations').toString()}
+              </button>
+            )}
           </ul>
         )}
 

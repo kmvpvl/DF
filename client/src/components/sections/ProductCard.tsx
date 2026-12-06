@@ -11,6 +11,7 @@ import { Fragment } from 'react/jsx-runtime';
 interface ProductCardProps extends IProtoProps {
   product: PublicProductData;
   onAddToBasket: (product: IOrderProduct) => void;
+  onAskAboutProduct?: (product: PublicProductData) => void;
   showOnlyInStock: boolean;
 }
 
@@ -69,6 +70,7 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
 
   render() {
     const { product, onAddToBasket } = this.props;
+    const productName = this.toString(product.name);
     const tags = (product.tags ?? [])
       .map((tag) => this.toString(tag).trim())
       .filter(Boolean);
@@ -88,7 +90,20 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
             ></div>
           </>
         )}
-        <div className="product-name">{this.toString(product.name)}</div>
+        <div className="product-name-row">
+          <div className="product-name">{productName}</div>
+          {this.props.onAskAboutProduct && (
+            <button
+              type="button"
+              className="product-question-button"
+              aria-label={`${this.ML('Ask about')} ${productName}`}
+              disabled={!this.props.currentLocation}
+              onClick={() => this.props.onAskAboutProduct?.(product)}
+            >
+              💬
+            </button>
+          )}
+        </div>
         {tags.length > 0 && (
           <ul className="product-tags">
             {tags.map((tag, index) => (

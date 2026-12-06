@@ -4,6 +4,7 @@ import { UsingRules } from '../usingRules/usingRules';
 
 interface HomeProps extends IProtoProps {
   onLegalEntityCtaClick: () => void;
+  onCtaClick: ()=>void;
   userEntityType: 'INDIVIDUAL' | 'LEGAL_ENTITY' | null;
   isLoggedIn: boolean;
   isPushSubscribed: boolean;
@@ -59,7 +60,17 @@ class Home extends Proto<HomeProps, HomeState> {
           >
             {this.ML('Shop Now').toString()}
           </button>
-          {this.props.userEntityType !== 'LEGAL_ENTITY' && (
+          {!this.props.user && (
+            <button
+              className="btn-primary"
+              onClick={this.props.onCtaClick}
+            >
+              {this.ML(
+                'Login or register to ask the questions'
+              ).toString()}
+            </button>
+          )}
+          {false && this.props.userEntityType !== 'LEGAL_ENTITY' && (
             <button
               className="btn-primary"
               onClick={this.props.onLegalEntityCtaClick}

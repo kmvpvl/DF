@@ -92,4 +92,107 @@ describe('Customer order deep link', () => {
     expect(window.location.pathname).toBe('/customer/Orders');
     expect(screen.queryByText('Tiramisu')).not.toBeInTheDocument();
   });
+
+  it('lists customer conversations and opens the selected conversation', async () => {
+    window.history.replaceState({}, '', '/customer/Conversations');
+    mockFetch
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            conversations: [
+              {
+                id: 'conversation-1',
+                locationId: 'location-1',
+                subject: 'My product question',
+                status: 'OPEN',
+                lastMessageAt: '2026-11-18T12:00:00.000Z',
+                createdAt: '2026-11-18T12:00:00.000Z',
+                updatedAt: '2026-11-18T12:00:00.000Z',
+                location: { id: 'location-1', name: 'Belgrade' },
+                order: null,
+                product: null,
+                messages: [
+                  {
+                    id: 'message-1',
+                    conversationId: 'conversation-1',
+                    body: 'Could you tell me more?',
+                    createdAt: '2026-11-18T12:00:00.000Z',
+                    sender: {
+                      id: 'user-1',
+                      name: 'Customer',
+                      fullName: 'Customer One',
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            conversation: {
+              id: 'conversation-1',
+              locationId: 'location-1',
+              subject: 'My product question',
+              status: 'OPEN',
+              lastMessageAt: '2026-11-18T12:00:00.000Z',
+              createdAt: '2026-11-18T12:00:00.000Z',
+              updatedAt: '2026-11-18T12:00:00.000Z',
+              customer: {
+                id: 'user-1',
+                name: 'Customer',
+                fullName: 'Customer One',
+              },
+              location: { id: 'location-1', name: 'Belgrade' },
+              order: null,
+              product: null,
+              participants: [],
+              messages: [
+                {
+                  id: 'message-1',
+                  conversationId: 'conversation-1',
+                  body: 'Could you tell me more?',
+                  createdAt: '2026-11-18T12:00:00.000Z',
+                  sender: {
+                    id: 'user-1',
+                    name: 'Customer',
+                    fullName: 'Customer One',
+                  },
+                },
+              ],
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        json: async () => ({ data: { markConversationRead: true } }),
+      });
+
+    render(
+      <Customer
+        user={{
+          id: 'user-1',
+          name: 'Customer',
+          fullName: 'Customer One',
+          entityType: 'INDIVIDUAL',
+          email: 'customer@example.com',
+        }}
+        chapter="Conversations"
+        onLoginRequired={vi.fn()}
+        onCloseAuth={vi.fn()}
+      />
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /My product question/ })
+    );
+
+    expect(await screen.findByText('Could you tell me more?')).toBeVisible();
+    expect(window.location.pathname).toBe(
+      '/customer/Conversations/conversation-1'
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
 });

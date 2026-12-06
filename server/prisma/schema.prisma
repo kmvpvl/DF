@@ -21,6 +21,29 @@ enum ProductType {
   COMBO // Комбо-набор, состоящий из других товаров
 }
 
+enum ConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum ConversationParticipantRole {
+  CUSTOMER
+  STAFF
+}
+
+enum BroadcastStatus {
+  DRAFT
+  SENDING
+  SENT
+  FAILED
+}
+
+enum BroadcastPushStatus {
+  NOT_SENT
+  SENT
+  FAILED
+}
+
 // company  088e3a63cbcd11f1ba2cd256a398ea10
 // location 233c58f8cbcd11f1ba2cd256a398ea10
 
@@ -45,6 +68,9 @@ model Location {
   equipments               Equipment[]
   orders                   Order[]
   batches                  Batch[]
+  conversations            Conversation[]
+  broadcastCampaigns       BroadcastCampaign[]
+  marketingSubscriptions   LocationSubscription[]
   createdAt                DateTime            @default(now())
   updatedAt                DateTime?           @updatedAt
 
@@ -129,6 +155,12 @@ model User {
   userCompanyRoles  UserCompanyRoles[]
   movements         Movement[]
   movementGroups    MovementGroup[]
+  customerConversations    Conversation[]            @relation("ConversationCustomer")
+  authoredMessages         Message[]                 @relation("MessageAuthor")
+  conversationParticipants ConversationParticipant[]
+  createdBroadcastCampaigns BroadcastCampaign[]      @relation("BroadcastCreator")
+  broadcastRecipients     BroadcastRecipient[]
+  marketingSubscriptions  LocationSubscription[]
 }
 
 model Equipment {
@@ -235,6 +267,7 @@ model Product {
   // СВЯЗИ ДЛЯ КОМБО (Добавляем в существующую модель)
   comboItems         ComboItem[]             @relation("ComboToParent") // Если этот товар — КОМБО, тут его состав
   includedInCombos   ComboItem[]             @relation("ComboToSource") // В каких комбо участвует этот товар
+  conversations      Conversation[]
 }
 
 model ProductVariant {
@@ -453,6 +486,108 @@ model Order {
   updatedAt        DateTime       @updatedAt
   locationId       String
   location         Location       @relation(fields: [locationId], references: [id])
+  conversations    Conversation[]
+}
+
+model Conversation {
+  id             String             @id @default(cuid())
+  locationId     String
+  location       Location           @relation(fields: [locationId], references: [id])
+  customerUserId String
+  customer       User               @relation("ConversationCustomer", fields: [customerUserId], references: [id])
+  orderId        String?
+  order          Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  productId      String?
+  product        Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  subject        String
+  status         ConversationStatus @default(OPEN)
+  lastMessageAt  DateTime           @default(now())
+  messages       Message[]
+  participants   ConversationParticipant[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@index([locationId, status, lastMessageAt])
+  @@index([customerUserId, lastMessageAt])
+  @@index([orderId])
+  @@index([productId])
+}
+
+model ConversationParticipant {
+  id             String                       @id @default(cuid())
+  conversationId String
+  conversation   Conversation                 @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User                         @relation(fields: [userId], references: [id])
+  role           ConversationParticipantRole
+  lastReadAt     DateTime?
+  createdAt      DateTime                     @default(now())
+  updatedAt      DateTime                     @updatedAt
+
+  @@unique([conversationId, userId])
+  @@index([userId, lastReadAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation("MessageAuthor", fields: [senderId], references: [id])
+  body           String       @db.Text
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+}
+
+model LocationSubscription {
+  id             String   @id @default(cuid())
+  locationId     String
+  location       Location @relation(fields: [locationId], references: [id])
+  userId         String
+  user           User     @relation(fields: [userId], references: [id])
+  marketingOptIn Boolean  @default(false)
+  consentedAt    DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, locationId])
+  @@index([locationId, marketingOptIn])
+}
+
+model BroadcastCampaign {
+  id          String          @id @default(cuid())
+  locationId  String
+  location    Location        @relation(fields: [locationId], references: [id])
+  createdById String
+  createdBy   User            @relation("BroadcastCreator", fields: [createdById], references: [id])
+  title       String
+  body        String          @db.Text
+  status      BroadcastStatus @default(DRAFT)
+  recipients  BroadcastRecipient[]
+  sentAt      DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([locationId, status, createdAt])
+  @@index([createdById])
+}
+
+model BroadcastRecipient {
+  id          String             @id @default(cuid())
+  campaignId  String
+  campaign    BroadcastCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User               @relation(fields: [userId], references: [id])
+  deliveredAt DateTime           @default(now())
+  readAt      DateTime?
+  pushStatus  BroadcastPushStatus @default(NOT_SENT)
+  createdAt   DateTime           @default(now())
+
+  @@unique([campaignId, userId])
+  @@index([userId, createdAt])
 }
 
 model OrderProduct {

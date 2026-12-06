@@ -45,13 +45,38 @@ Server runs on `http://localhost:5000`
 
 - GraphQL Playground: `http://localhost:5000/graphql`
 
-### Current Schema
+### Customer communication
 
-#### Queries
+- Customers create a thread with `startConversation`; `orderId` and `productId`
+  are optional. A linked order must belong to that customer and location, and a
+  linked product must belong to the location's company.
+- Staff can start a thread with `createConversation`. Both sides use
+  `sendMessage`; `conversations(locationId)` is staff-scoped, while
+  `conversations()` returns the signed-in customer's threads.
+- `conversationsForOrder(orderId)` is staff-scoped and returns that order's
+  threads in chronological order.
+- `markConversationRead` stores a per-participant read cursor, and
+  `closeConversation` closes a thread.
+- New messages trigger best-effort web-push and email notifications. Customer
+  messages link staff to the order when one is attached, otherwise to
+  `/tool/Conversations/<conversationId>`; staff replies link customers to
+  `/customer/Conversations/<conversationId>`. Set `ORIGIN_CLIENT_URL` for
+  absolute links in notification emails.
+- Staff with manager or administrator access create and send a
+  `BroadcastCampaign`. Only users opted into that location receive it.
+  Customers manage that preference with `setLocationMarketingConsent` and
+  read delivered campaigns through `myBroadcasts`.
+- Broadcasts are stored in the in-app inbox. Web-push delivery is attempted for
+  recipients with a push subscription; `BroadcastRecipient.pushStatus` reports
+  its result.
 
-- `hello: String` - Returns a greeting message
+The Prisma migration must be applied before using these operations:
 
-#### Example Query
+```bash
+npm run prisma:migrate
+```
+
+#### Example query
 
 ```graphql
 query {
@@ -64,7 +89,7 @@ Response:
 ```json
 {
     "data": {
-        "hello": "Hello from GraphQL!"
+        "hello": "DolceForte API"
     }
 }
 ```
@@ -97,6 +122,7 @@ Includes MySQL database service.
 
 - `PORT` - Server port (default: 5000)
 - `DATABASE_URL` - MySQL connection string
+- `ORIGIN_CLIENT_URL` - Public client origin used in email notification links
 
 ## Contributing
 
