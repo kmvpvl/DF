@@ -261,7 +261,7 @@ interface NutritionFields {
 
 interface IngredientData {
   id: string;
-  product: ({ id: string; name: string } & NutritionFields) | null;
+  product: ({ id: string; name: IMLString } & NutritionFields) | null;
   material:
     | ({
         id: string;
@@ -337,7 +337,7 @@ interface ProcessMapForCost {
   ingredients: Array<{
     id: string;
     amount: number;
-    product: { id: string; name: string } | null;
+    product: { id: string; name: IMLString } | null;
     material: {
       id: string;
       name: string;
@@ -3197,7 +3197,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                   <option value="">Select product</option>
                                   {products.map((p) => (
                                     <option key={p.id} value={p.id}>
-                                      {p.name.toString()}
+                                      {this.toString(p.name)}
                                     </option>
                                   ))}
                                 </select>
