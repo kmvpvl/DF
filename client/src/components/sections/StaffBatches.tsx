@@ -2,6 +2,7 @@ import { IMLString } from '@df/types/mlstring';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
 import { MLSTRING_FIELDS } from '../../types/gql';
 import './StaffBatches.css';
+import { IChapter } from '@df/types/chapter';
 
 const INITIAL_QUERY = `
   query($fromDate: String, $toDate: String, $productId: ID) {
@@ -15,6 +16,13 @@ const INITIAL_QUERY = `
         weight
         weightUnit
       }
+      chapters
+    }
+    chapters {
+      id
+      name ${MLSTRING_FIELDS}
+      description ${MLSTRING_FIELDS}
+      sortOrder
     }
     storageConditions {
       id
@@ -126,6 +134,7 @@ interface BatchProductOption {
     weight: number;
     weightUnit: string;
   }[];
+  chapters: string[];
 }
 
 interface StorageConditionOption {
@@ -186,6 +195,7 @@ interface StaffBatchData {
 }
 
 interface BatchForm {
+  chapterId?: string;
   productId: string;
   nettoWeight: string;
   variantLabel?: string;
@@ -199,6 +209,7 @@ interface BatchForm {
 
 interface StaffBatchesState extends IProtoState {
   products: BatchProductOption[];
+  chapters: IChapter[];
   storageConditions: StorageConditionOption[];
   batches: StaffBatchData[];
   fromDate: string;
@@ -223,6 +234,7 @@ interface StaffBatchesState extends IProtoState {
 }
 
 const INITIAL_FORM: BatchForm = {
+  chapterId: '',
   productId: '',
   nettoWeight: '',
   storageDurationDays: '',
@@ -255,6 +267,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
 
   state: StaffBatchesState = {
     products: [],
+    chapters: [],
     storageConditions: [],
     batches: [],
     fromDate: this.defaultDateRange.fromDate,
@@ -288,6 +301,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
     try {
       const data = await this.gql<{
         products: BatchProductOption[];
+        chapters: IChapter[];
         storageConditions: StorageConditionOption[];
         batches: StaffBatchData[];
         costSettings: { productMainProcessMaps?: string };
@@ -302,6 +316,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
           (this.toString(a.name))
           .localeCompare(this.toString(b.name))
         ),
+        chapters: data.chapters.sort((a, b)=>a.sortOrder - b.sortOrder),
         storageConditions: data.storageConditions as StorageConditionOption[],
         batches: data.batches as StaffBatchData[],
         productMainProcessMapById: (() => {
@@ -812,7 +827,19 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                       Select the product and, if needed, a specific variant.
                     </p>
                   </div>
-                  <div className="batch-product-grid">
+                  <div className="batch-product-grid-3">
+                    <label className="cj-label">
+                      Chapter
+                      <select
+                        className="cj-select batch-select"
+                        onChange={event=>this.setState({form: {...form, chapterId: event.currentTarget.value}})}
+                      >
+                        <option value="">Choose chapter...</option>
+                        {this.state.chapters.map(chapter=>(
+                          <option key={chapter.id} value={chapter.id}>{this.toString(chapter.name)}</option>
+                        ))}
+                      </select>
+                    </label>
                     <label className="cj-label">
                       Product
                       <select
@@ -826,7 +853,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                         required
                       >
                         <option value="">Select product</option>
-                        {products.map((product) => (
+                        {products.filter(product=>!form.chapterId || product.chapters.includes(form.chapterId)).map((product) => (
                           <option key={product.id} value={product.id}>
                             {this.toString(product.name)} ({product.batchPrefix}
                             )

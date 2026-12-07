@@ -79,7 +79,7 @@ export default class MLStringEditor extends React.Component<
     }
   }
   get value(): IMLString {
-    return this.state.value;
+    return typeof this.state.value === 'string'?{default:this.state.value, ts:{}}:this.state.value;
   }
   get languages(): Array<string> {
     return (

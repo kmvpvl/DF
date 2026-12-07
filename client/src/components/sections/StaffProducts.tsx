@@ -423,9 +423,9 @@ interface IStaffProductsState extends IProtoState {
 }
 
 const INITIAL_FORM: StaffProductForm = {
-  name: { default: '', ts: {} },
+  name: JSON.parse(JSON.stringify({default:'', ts:{}})),
   batchPrefix: '',
-  description: { default: '', ts: {} },
+  description: JSON.parse(JSON.stringify({default:'', ts:{}})),
   productionHours: '24',
   caloriesKcal: '0',
   fatGrams: '0',
