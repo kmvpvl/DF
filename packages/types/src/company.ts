@@ -6,6 +6,9 @@ export interface ILocation {
     currencySymbol: string;
     availablePaymentMethods?: string[];
     availableShippingMethods?: string[];
+    deliveryPricePerKm?: number;
+    deliveryDispatchFee?: number;
+    deliveryMeetingFee?: number;
     location?: ICoords;
     city?: string;
     createdAt?: Date;

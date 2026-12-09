@@ -77,6 +77,7 @@ model Location {
   // ...
 
   locationProductConfigs LocationProductConfig[]
+  blocked                Boolean @default(false)
 }
 
 model UserLocationRoles {
@@ -103,7 +104,7 @@ model UserCompanyRoles {
 
 model Company {
   id               String             @id @default(cuid())
-  name             String
+  name             String             @unique
   products         Product[]
   chapters         Chapter[]
   materials        Material[]
@@ -113,6 +114,7 @@ model Company {
   userCompanyRoles UserCompanyRoles[]
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
+  blocked          Boolean            @default(false)
 }
 
 model Chapter {
@@ -456,6 +458,7 @@ enum OrderStatus {
   IN_PRODUCTION
   READY
   SHIPPED
+  DELIVERED
   COMPLETED
   CANCELLED
 }

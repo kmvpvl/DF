@@ -18,6 +18,7 @@ const ACTIVE_ORDER_STATUSES = [
   OrderStatus.IN_PRODUCTION,
   OrderStatus.READY,
   OrderStatus.SHIPPED,
+  OrderStatus.DELIVERED,
 ];
 
 function getLocalDateInputValue(date: Date): string {
@@ -166,6 +167,33 @@ const MARK_ORDER_READY_MUTATION = `
       }
       emailSent
       pushSent
+    }
+  }
+`;
+
+const DISPATCH_ORDER_MUTATION = `
+  mutation DispatchOrder($orderId: ID!) {
+    dispatchOrder(orderId: $orderId) {
+      order { id status }
+      emailSent
+      pushSent
+    }
+  }
+`;
+
+const MARK_ORDER_DELIVERED_MUTATION = `
+  mutation MarkOrderDelivered($orderId: ID!) {
+    markOrderDelivered(orderId: $orderId) {
+      order { id status }
+      staffNotified
+    }
+  }
+`;
+
+const COMPLETE_ORDER_MUTATION = `
+  mutation CompleteOrder($orderId: ID!) {
+    completeOrder(orderId: $orderId) {
+      order { id status }
     }
   }
 `;
@@ -366,6 +394,114 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
         updatingOrderId: null,
         notice: result.emailSent && result.pushSent ? message : null,
         error: result.emailSent && result.pushSent ? null : message,
+      }));
+    } catch (error: unknown) {
+      this.setState({
+        updatingOrderId: null,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  private dispatchOrder = async (order: IOrder) => {
+    if (!order.id) return;
+    this.setState({ updatingOrderId: order.id, error: null, notice: null });
+    try {
+      const data = await this.gql<{
+        dispatchOrder: OrderNotificationResult;
+      }>(DISPATCH_ORDER_MUTATION, { orderId: order.id });
+      const result = data.dispatchOrder;
+      if (!result?.order?.id) {
+        throw new Error(
+          this.ML('The server did not return the updated order.')
+        );
+      }
+
+      const message = `${this.ML('Order handed to delivery.')} ${this.ML(
+        'Email'
+      )}: ${this.ML(result.emailSent ? 'sent' : 'failed')}; ${this.ML(
+        'Push'
+      )}: ${this.ML(result.pushSent ? 'sent' : 'failed')}.`;
+      this.setState((previousState) => ({
+        orders: previousState.orders.map((existingOrder) =>
+          existingOrder.id === result.order.id
+            ? { ...existingOrder, status: result.order.status }
+            : existingOrder
+        ),
+        updatingOrderId: null,
+        notice: result.emailSent && result.pushSent ? message : null,
+        error: result.emailSent && result.pushSent ? null : message,
+      }));
+    } catch (error: unknown) {
+      this.setState({
+        updatingOrderId: null,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  private markOrderDelivered = async (order: IOrder) => {
+    if (!order.id) return;
+    this.setState({ updatingOrderId: order.id, error: null, notice: null });
+    try {
+      const data = await this.gql<{
+        markOrderDelivered: {
+          order: Pick<IOrder, 'id' | 'status'>;
+          staffNotified: boolean;
+        };
+      }>(MARK_ORDER_DELIVERED_MUTATION, { orderId: order.id });
+      const result = data.markOrderDelivered;
+      if (!result?.order?.id) {
+        throw new Error(
+          this.ML('The server did not return the updated order.')
+        );
+      }
+
+      const message = `${this.ML('Order marked delivered.')} ${this.ML(
+        result.staffNotified
+          ? 'Location staff notified.'
+          : 'Staff notification failed.'
+      )}`;
+      this.setState((previousState) => ({
+        orders: previousState.orders.map((existingOrder) =>
+          existingOrder.id === result.order.id
+            ? { ...existingOrder, status: result.order.status }
+            : existingOrder
+        ),
+        updatingOrderId: null,
+        notice: result.staffNotified ? message : null,
+        error: result.staffNotified ? null : message,
+      }));
+    } catch (error: unknown) {
+      this.setState({
+        updatingOrderId: null,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  private completeOrder = async (order: IOrder) => {
+    if (!order.id) return;
+    this.setState({ updatingOrderId: order.id, error: null, notice: null });
+    try {
+      const data = await this.gql<{
+        completeOrder: { order: Pick<IOrder, 'id' | 'status'> };
+      }>(COMPLETE_ORDER_MUTATION, { orderId: order.id });
+      const result = data.completeOrder;
+      if (!result?.order?.id) {
+        throw new Error(
+          this.ML('The server did not return the updated order.')
+        );
+      }
+
+      this.setState((previousState) => ({
+        orders: previousState.orders.map((existingOrder) =>
+          existingOrder.id === result.order.id
+            ? { ...existingOrder, status: result.order.status }
+            : existingOrder
+        ),
+        updatingOrderId: null,
+        notice: this.ML('Order completed; sale recorded.'),
       }));
     } catch (error: unknown) {
       this.setState({
@@ -585,6 +721,7 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
         {this.state.activeConversationId === null && (
           <Conversation
             user={this.props.user}
+            orderId={orderId}
             currentLocation={this.props.currentLocation}
             conversationId={undefined}
             mode="full"
@@ -919,6 +1056,74 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
                                   {this.state.updatingOrderId === orderId
                                     ? this.ML('Marking as ready...')
                                     : this.ML('Mark as ready')}
+                                </button>
+                              )}
+                              {order.status === OrderStatus.READY && (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn-small staff-order-primary"
+                                    disabled={
+                                      this.state.updatingOrderId === orderId
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void this.dispatchOrder(order);
+                                    }}
+                                  >
+                                    {this.state.updatingOrderId === orderId
+                                      ? this.ML('Updating order...')
+                                      : this.ML('Hand over to delivery')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-small staff-order-primary"
+                                    disabled={
+                                      this.state.updatingOrderId === orderId
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation();
+                                      void this.completeOrder(order);
+                                    }}
+                                  >
+                                    {this.state.updatingOrderId === orderId
+                                      ? this.ML('Updating order...')
+                                      : this.ML('Complete order')}
+                                  </button>
+                                </>
+                              )}
+                              {order.status === OrderStatus.SHIPPED && (
+                                <button
+                                  type="button"
+                                  className="btn-small staff-order-primary"
+                                  disabled={
+                                    this.state.updatingOrderId === orderId
+                                  }
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void this.markOrderDelivered(order);
+                                  }}
+                                >
+                                  {this.state.updatingOrderId === orderId
+                                    ? this.ML('Updating order...')
+                                    : this.ML('Mark as delivered')}
+                                </button>
+                              )}
+                              {order.status === OrderStatus.DELIVERED && (
+                                <button
+                                  type="button"
+                                  className="btn-small staff-order-primary"
+                                  disabled={
+                                    this.state.updatingOrderId === orderId
+                                  }
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    void this.completeOrder(order);
+                                  }}
+                                >
+                                  {this.state.updatingOrderId === orderId
+                                    ? this.ML('Updating order...')
+                                    : this.ML('Complete order')}
                                 </button>
                               )}
                               <button

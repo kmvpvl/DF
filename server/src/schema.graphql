@@ -104,6 +104,11 @@ type Location {
     timezone: String!
     currencyCode: String! # ISO 4217: "USD", "GEL", "RUB"
     currencySymbol: String! # "$", "₾", "₽"
+    city: String
+    location: JSON
+    deliveryPricePerKm: Float
+    deliveryDispatchFee: Float
+    deliveryMeetingFee: Float
     availablePaymentMethods: [String!]!
     availableShippingMethods: [String!]!
     createdAt: String!
@@ -550,6 +555,7 @@ enum OrderStatus {
     IN_PRODUCTION
     READY
     SHIPPED
+    DELIVERED
     COMPLETED
     CANCELLED
 }
@@ -617,6 +623,21 @@ type OrderReadyResult {
     order: Order!
     emailSent: Boolean!
     pushSent: Boolean!
+}
+
+type OrderDeliveryResult {
+    order: Order!
+    emailSent: Boolean!
+    pushSent: Boolean!
+}
+
+type OrderDeliveredResult {
+    order: Order!
+    staffNotified: Boolean!
+}
+
+type OrderCompletedResult {
+    order: Order!
 }
 
 input DiscountTierInput {
@@ -1096,6 +1117,9 @@ type Mutation {
     startOrderProduction(orderId: ID!): OrderAcceptanceResult!
     cancelOrder(orderId: ID!): OrderCancellationResult!
     markOrderReady(orderId: ID!): OrderReadyResult!
+    dispatchOrder(orderId: ID!): OrderDeliveryResult!
+    markOrderDelivered(orderId: ID!): OrderDeliveredResult!
+    completeOrder(orderId: ID!): OrderCompletedResult!
     createEquipment(input: CreateEquipmentInput!): Equipment!
     updateEquipment(id: ID!, input: UpdateEquipmentInput!): Equipment!
     deleteEquipment(id: ID!): Boolean!
@@ -1144,4 +1168,6 @@ type Mutation {
     draft(input: CreateOrderInput!): Order!
     hideProduct(productId: ID!): Product!
     publishProduct(productId: ID!): Product!
+    blockLocation: Company!
+    unblockLocation: Company!
 }

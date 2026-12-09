@@ -1255,6 +1255,42 @@ const resolvers = {
                 )),
             };
         },
+        dispatchOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => {
+            const order = await OrderService.dispatchOrder(ctx, orderId);
+            return {
+                order,
+                ...(await PushService.notifyCustomerOrderStatus(
+                    order,
+                    'shipped'
+                )),
+            };
+        },
+        markOrderDelivered: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => {
+            const order = await OrderService.markOrderDelivered(ctx, orderId);
+            return {
+                order,
+                staffNotified:
+                    await PushService.notifyLocationStaffOrderDelivered(
+                        ctx,
+                        order
+                    ),
+            };
+        },
+        completeOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => ({
+            order: await OrderService.completeOrder(ctx, orderId),
+        }),
         cancelOrder: async (
             _: unknown,
             { orderId }: { orderId: string },
@@ -1269,6 +1305,10 @@ const resolvers = {
                 )),
             };
         },
+        blockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx),
+
+        unblockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx, false),
+
     },
     User: {
         createdAt: (user: { createdAt: Date | string }) => {

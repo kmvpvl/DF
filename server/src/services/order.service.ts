@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Order, OrderStatus, Prisma, Role } from '@prisma/client';
+import { MovementType, Order, OrderStatus, Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { GraphQLContext } from '../index.js';
 import { authorize } from '../utils/auth.js';
@@ -790,6 +790,115 @@ export class OrderService {
             throw new Error('Ready order could not be loaded');
         }
         return order;
+    }
+
+    private static async transitionManagerOrder(
+        ctx: GraphQLContext,
+        orderId: string,
+        fromStatuses: OrderStatus[],
+        status: OrderStatus
+    ) {
+        await authorize(ctx, Role.MANAGER);
+        const locationId = ctx.locationId;
+        if (!locationId) {
+            throw new Error('Location context is required to update orders');
+        }
+
+        const updated = await prisma.order.updateMany({
+            where: {
+                id: orderId,
+                locationId,
+                status: { in: fromStatuses },
+            },
+            data: { status },
+        });
+        if (updated.count !== 1) {
+            throw new Error(
+                'Order not found in this location or has an invalid status'
+            );
+        }
+
+        const order = await prisma.order.findFirst({
+            where: { id: orderId, locationId },
+            include: {
+                products: {
+                    include: { product: true },
+                },
+            },
+        });
+        if (!order) {
+            throw new Error('Updated order could not be loaded');
+        }
+        return order;
+    }
+
+    static async dispatchOrder(ctx: GraphQLContext, orderId: string) {
+        return await this.transitionManagerOrder(
+            ctx,
+            orderId,
+            [OrderStatus.READY],
+            OrderStatus.SHIPPED
+        );
+    }
+
+    static async markOrderDelivered(ctx: GraphQLContext, orderId: string) {
+        return await this.transitionManagerOrder(
+            ctx,
+            orderId,
+            [OrderStatus.SHIPPED],
+            OrderStatus.DELIVERED
+        );
+    }
+
+    static async completeOrder(ctx: GraphQLContext, orderId: string) {
+        await authorize(ctx, Role.MANAGER);
+        const locationId = ctx.locationId;
+        if (!locationId) {
+            throw new Error('Location context is required to complete orders');
+        }
+
+        return await prisma.$transaction(async (tx) => {
+            const updated = await tx.order.updateMany({
+                where: {
+                    id: orderId,
+                    locationId,
+                    status: {
+                        in: [OrderStatus.READY, OrderStatus.DELIVERED],
+                    },
+                },
+                data: { status: OrderStatus.COMPLETED },
+            });
+            if (updated.count !== 1) {
+                throw new Error(
+                    'Order not found in this location or cannot be completed'
+                );
+            }
+
+            const order = await tx.order.findFirst({
+                where: { id: orderId, locationId },
+                include: { products: true },
+            });
+            if (!order) {
+                throw new Error('Completed order could not be loaded');
+            }
+
+            await Promise.all(
+                order.products.map((product) =>
+                    tx.movement.create({
+                        data: {
+                            type: MovementType.SALE,
+                            productId: product.productId,
+                            batchId: null,
+                            variantLabel: product.variantLabel,
+                            quantity: product.quantity,
+                            locationId,
+                            userId: ctx.userId,
+                        },
+                    })
+                )
+            );
+            return order;
+        });
     }
 
     static async cancelOrder(ctx: GraphQLContext, orderId: string) {
