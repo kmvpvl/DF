@@ -39,11 +39,16 @@ import { CompanyService } from './services/company.service.js';
 import { MLString } from './lib/mlstring.js';
 import { AddressService } from './services/address.service.js';
 import { authorize } from './utils/auth.js';
+import { CashierService } from './services/cashier.service.js';
 import { IMLString } from '@df/types/mlstring';
 import { CreateBatchInput, CreateCertificateInput, CreateProcessMapInput, SearchCertificatesInput, UpdateBatchInput, UpdateCertificateInput, UpdateProcessMapInput } from '@df/types/batch';
 import { CreateCleanActionInput, CreateEquipmentInput, UpdateEquipmentInput } from '@df/types/clean';
 import { CreateMaterialInput, UpdateMaterialInput } from '@df/types/material';
 import { CreateMovementInput } from '@df/types/movement';
+import type {
+    CashierProductInput,
+    CashierSalesFilters,
+} from '@df/types/cashier';
 
 const DEFAULT_SESSION_DURATION_MINUTES = 2880; // 48 hours
 
@@ -299,6 +304,13 @@ const resolvers = {
         getDraft: async (_: unknown, __: unknown, ctx: GraphQLContext) => {
             return await OrderService.getDraft(ctx);
         },
+        cashierDraft: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CashierService.draft(ctx),
+        cashierSales: async (
+            _: unknown,
+            filters: CashierSalesFilters,
+            ctx: GraphQLContext
+        ) => CashierService.sales(ctx, filters),
 
         order: async (
             _: unknown,
@@ -1049,6 +1061,29 @@ const resolvers = {
         ) => {
             return OrderService.Draft(input, ctx);
         },
+        openCashierSale: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CashierService.openSale(ctx),
+        updateCashierCart: async (
+            _: unknown,
+            {
+                orderId,
+                products,
+            }: { orderId: string; products: CashierProductInput[] },
+            ctx: GraphQLContext
+        ) => CashierService.updateCart(ctx, orderId, products),
+        cancelCashierSale: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => CashierService.cancelSale(ctx, orderId),
+        completeCashierSale: async (
+            _: unknown,
+            {
+                orderId,
+                paymentMethod,
+            }: { orderId: string; paymentMethod: string },
+            ctx: GraphQLContext
+        ) => CashierService.completeSale(ctx, orderId, paymentMethod),
 
         sendOrderByEmail: async (
             _: unknown,
@@ -1311,6 +1346,14 @@ const resolvers = {
 
     },
     User: {
+        staffAccess: (
+            user: { id: string },
+            _: unknown,
+            ctx: GraphQLContext
+        ) =>
+            ctx.userId === user.id
+                ? CompanyService.hasStaffAccess(ctx, user.id)
+                : false,
         createdAt: (user: { createdAt: Date | string }) => {
             return new Date(user.createdAt).toISOString();
         },

@@ -63,6 +63,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
     const toolChapters = [
       'Orders',
       'Conversations',
+      'Sales',
       'Batches',
       'Movements',
       'Products',

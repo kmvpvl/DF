@@ -55,7 +55,7 @@ async function gql<T>(
 const LOGIN_MUTATION = `
   mutation Login($email: String!, $password: String!, $lang: String) {
     login(email: $email, password: $password, lang: $lang) {
-      id name fullName entityType email phone pib mbr account bank deliveryAddress pushSubscription
+      id name fullName staffAccess entityType email phone pib mbr account bank deliveryAddress pushSubscription
     }
   }
 `;
@@ -63,7 +63,7 @@ const LOGIN_MUTATION = `
 const SIGNUP_MUTATION = `
   mutation CreateUser($input: CreateUserInput!) {
     createUser(input: $input) {
-      id name fullName entityType email phone pib mbr account bank deliveryAddress pushSubscription
+      id name fullName staffAccess entityType email phone pib mbr account bank deliveryAddress pushSubscription
     }
   }
 `;
@@ -71,7 +71,7 @@ const SIGNUP_MUTATION = `
 const UPDATE_SESSION_USER_MUTATION = `
   mutation UpdateSessionUser($input: UpdateSessionUserInput!) {
     updateSessionUser(input: $input) {
-      id name fullName entityType email phone pib mbr account bank deliveryAddress pushSubscription
+      id name fullName staffAccess entityType email phone pib mbr account bank deliveryAddress pushSubscription
     }
   }
 `;

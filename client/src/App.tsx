@@ -31,18 +31,6 @@ import { PrivacyRules } from './components/privacyRules/privacyRules.tsx';
 
 const API_URL = `${import.meta.env.VITE_API_BASE_URL}/graphql`;
 //console.log('Using API URL:', API_URL);
-const STAFF_EMAILS_RAW =
-  import.meta.env.VITE_STAFF_EMAILS ??
-  (import.meta as { env?: Record<string, string | undefined> }).env
-    ?.STAFF_EMAILS ??
-  '';
-//console.log('Loaded staff emails:', STAFF_EMAILS_RAW);
-const STAFF_EMAILS = new Set(
-  STAFF_EMAILS_RAW.split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
-);
-//console.log('Parsed staff emails:', Array.from(STAFF_EMAILS));
 const SESSION_DURATION_MINUTES = Number.parseInt(
   import.meta.env.VITE_SESSION_DURATION_MINUTES ?? '15',
   10
@@ -59,6 +47,7 @@ const SESSION_USER_QUERY = `
       id
       name
       fullName
+      staffAccess
       entityType
       email
       phone
@@ -317,11 +306,7 @@ class App extends Proto<AppProps, AppState> {
   };
 
   private isStaffUser = (user: User | null): boolean => {
-    if (!user?.email) {
-      return false;
-    }
-
-    return STAFF_EMAILS.has(user.email.trim().toLowerCase());
+    return user?.staffAccess === true;
   };
 
   private clearSessionSync = () => {
@@ -1095,8 +1080,7 @@ class App extends Proto<AppProps, AppState> {
                     {this.ML('Tool').toString()} {this.ML('page').toString()}
                   </h1>
                   <p className="section-desc">
-                    This page is available only for staff users listed in
-                    STAFF_EMAILS.
+                    This page is available only to authorized staff members.
                   </p>
                   <div className="tool-access-actions">
                     {!user ? (
