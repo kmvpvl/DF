@@ -294,15 +294,19 @@ export class CommunicationService {
         orderId: string | null | undefined,
         locationId: string,
         customerUserId: string
-    ): Promise<void> {
+    ): Promise<{id: string; customerUserId: string} | undefined> {
         if (!orderId) return;
         const order = await ctx.prisma.order.findFirst({
-            where: { id: orderId, locationId, customerUserId },
-            select: { id: true },
+            where: { id: orderId, locationId },
+            select: { id: true, customerUserId: true },
         });
         if (!order) {
-            throw new Error('Order not found for this customer and location');
+            throw new Error('Order not found for this orderId and location');
         }
+        if (!order.customerUserId) { 
+            throw Error("Can't create conversation by order without customerUserId");
+        }
+        return order as any;
     }
 
     private static async validateProduct(
@@ -501,14 +505,14 @@ export class CommunicationService {
             MAX_SUBJECT_LENGTH
         );
         const body = requiredText(input.message, 'Message', MAX_MESSAGE_LENGTH);
-        await this.validateOrder(ctx, input.orderId, input.locationId, userId);
+        const orderParts = await this.validateOrder(ctx, input.orderId, input.locationId, userId);
         await this.validateProduct(ctx, input.productId, input.locationId);
 
         const now = new Date();
         const conversation = await ctx.prisma.conversation.create({
             data: {
                 locationId: input.locationId,
-                customerUserId: userId,
+                customerUserId: input.orderId && orderParts?orderParts.customerUserId:userId,
                 orderId: input.orderId,
                 productId: input.productId,
                 subject,

@@ -585,6 +585,7 @@ export default class StaffOrders extends Proto<IOrdersProps, IOrdersState> {
         {this.state.activeConversationId === null && (
           <Conversation
             user={this.props.user}
+            orderId={orderId}
             currentLocation={this.props.currentLocation}
             conversationId={undefined}
             mode="full"

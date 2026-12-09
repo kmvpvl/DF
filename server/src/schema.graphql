@@ -104,6 +104,11 @@ type Location {
     timezone: String!
     currencyCode: String! # ISO 4217: "USD", "GEL", "RUB"
     currencySymbol: String! # "$", "₾", "₽"
+    city: String
+    location: JSON
+    deliveryPricePerKm: Float
+    deliveryDispatchFee: Float
+    deliveryMeetingFee: Float
     availablePaymentMethods: [String!]!
     availableShippingMethods: [String!]!
     createdAt: String!
@@ -1144,4 +1149,6 @@ type Mutation {
     draft(input: CreateOrderInput!): Order!
     hideProduct(productId: ID!): Product!
     publishProduct(productId: ID!): Product!
+    blockLocation: Company!
+    unblockLocation: Company!
 }

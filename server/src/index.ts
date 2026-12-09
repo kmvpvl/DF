@@ -1269,6 +1269,10 @@ const resolvers = {
                 )),
             };
         },
+        blockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx),
+
+        unblockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx, false),
+
     },
     User: {
         createdAt: (user: { createdAt: Date | string }) => {
