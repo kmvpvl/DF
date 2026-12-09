@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     updateCustomer: vi.fn(),
     transaction: vi.fn(),
     sendLocationManagers: vi.fn(),
+    movementCreate: vi.fn(),
 }));
 
 vi.mock('../lib/prisma', () => ({
@@ -338,5 +339,131 @@ describe('OrderService staff order access', () => {
             'already cancelled'
         );
         expect(mocks.findFirst).not.toHaveBeenCalled();
+    });
+});
+
+describe('OrderService delivery workflow', () => {
+    const ctx = {
+        userId: 'manager-1',
+        locationId: 'location-1',
+    } as GraphQLContext;
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.authorize.mockResolvedValue(undefined);
+        mocks.updateMany.mockResolvedValue({ count: 1 });
+        mocks.findFirst.mockResolvedValue({
+            id: 'order-1',
+            status: OrderStatus.COMPLETED,
+            products: [
+                {
+                    productId: 'product-1',
+                    quantity: 2,
+                    variantLabel: 'Large',
+                },
+                {
+                    productId: 'product-2',
+                    quantity: 0.5,
+                    variantLabel: null,
+                },
+            ],
+        });
+        mocks.movementCreate.mockResolvedValue({});
+        mocks.transaction.mockImplementation(async (operation) =>
+            operation({
+                order: {
+                    updateMany: mocks.updateMany,
+                    findFirst: mocks.findFirst,
+                },
+                movement: { create: mocks.movementCreate },
+            })
+        );
+    });
+
+    it('allows only the manager transition from ready to shipped', async () => {
+        mocks.findFirst.mockResolvedValue({
+            id: 'order-1',
+            status: OrderStatus.SHIPPED,
+            products: [],
+        });
+
+        await OrderService.dispatchOrder(ctx, 'order-1');
+
+        expect(mocks.authorize).toHaveBeenCalledWith(ctx, 'MANAGER');
+        expect(mocks.updateMany).toHaveBeenCalledWith({
+            where: {
+                id: 'order-1',
+                locationId: 'location-1',
+                status: { in: ['READY'] },
+            },
+            data: { status: 'SHIPPED' },
+        });
+    });
+
+    it('allows only the manager transition from shipped to delivered', async () => {
+        mocks.findFirst.mockResolvedValue({
+            id: 'order-1',
+            status: OrderStatus.DELIVERED,
+            products: [],
+        });
+
+        await OrderService.markOrderDelivered(ctx, 'order-1');
+
+        expect(mocks.authorize).toHaveBeenCalledWith(ctx, 'MANAGER');
+        expect(mocks.updateMany).toHaveBeenCalledWith({
+            where: {
+                id: 'order-1',
+                locationId: 'location-1',
+                status: { in: ['SHIPPED'] },
+            },
+            data: { status: 'DELIVERED' },
+        });
+    });
+
+    it('records each product as a sale atomically when completing an order', async () => {
+        await OrderService.completeOrder(ctx, 'order-1');
+
+        expect(mocks.authorize).toHaveBeenCalledWith(ctx, 'MANAGER');
+        expect(mocks.transaction).toHaveBeenCalledOnce();
+        expect(mocks.updateMany).toHaveBeenCalledWith({
+            where: {
+                id: 'order-1',
+                locationId: 'location-1',
+                status: { in: ['READY', 'DELIVERED'] },
+            },
+            data: { status: 'COMPLETED' },
+        });
+        expect(mocks.movementCreate).toHaveBeenCalledTimes(2);
+        expect(mocks.movementCreate).toHaveBeenNthCalledWith(1, {
+            data: {
+                type: 'SALE',
+                productId: 'product-1',
+                batchId: null,
+                variantLabel: 'Large',
+                quantity: 2,
+                locationId: 'location-1',
+                userId: 'manager-1',
+            },
+        });
+        expect(mocks.movementCreate).toHaveBeenNthCalledWith(2, {
+            data: {
+                type: 'SALE',
+                productId: 'product-2',
+                batchId: null,
+                variantLabel: null,
+                quantity: 0.5,
+                locationId: 'location-1',
+                userId: 'manager-1',
+            },
+        });
+    });
+
+    it('does not create sale movements if the order is not eligible for completion', async () => {
+        mocks.updateMany.mockResolvedValue({ count: 0 });
+
+        await expect(
+            OrderService.completeOrder(ctx, 'order-1')
+        ).rejects.toThrow('cannot be completed');
+        expect(mocks.movementCreate).not.toHaveBeenCalled();
     });
 });

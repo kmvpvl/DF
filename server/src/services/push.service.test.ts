@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     update: vi.fn(),
+    locationManagers: vi.fn(),
+    locationStaff: vi.fn(),
 }));
 
 process.env.PUBLIC_VAPID_KEY =
@@ -29,6 +31,12 @@ vi.mock('../lib/prisma', () => ({
             findFirst: mocks.findFirst,
             update: mocks.update,
         },
+    },
+}));
+vi.mock('./company.service', () => ({
+    CompanyService: {
+        locationManagers: mocks.locationManagers,
+        locationStaff: mocks.locationStaff,
     },
 }));
 
@@ -262,6 +270,78 @@ describe('PushService notifications', () => {
                 TTL: 24 * 60 * 60,
                 urgency: 'normal',
             })
+        );
+    });
+
+    it('sends email and push notifications when an order is handed to delivery', async () => {
+        vi.stubEnv('ORIGIN_CLIENT_URL', 'https://shop.example');
+
+        const result = await PushService.notifyCustomerOrderStatus(
+            {
+                id: 'order-3',
+                number: '1003',
+                customerUserId: 'customer-1',
+                customerEmail: 'customer@example.com',
+            },
+            'shipped'
+        );
+
+        expect(result).toEqual({ emailSent: true, pushSent: true });
+        expect(mocks.sendMail).toHaveBeenCalledWith(
+            expect.objectContaining({
+                to: 'customer@example.com',
+                subject: expect.stringContaining(
+                    'Заказ №1003 передан в доставку'
+                ),
+                text: expect.stringContaining(
+                    'Ваш заказ №1003 передан в доставку.'
+                ),
+            })
+        );
+        expect(mocks.sendNotification).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.stringContaining('Заказ №1003 передан в доставку.'),
+            expect.objectContaining({
+                TTL: 24 * 60 * 60,
+                urgency: 'normal',
+            })
+        );
+    });
+
+    it('notifies all subscribed staff at the location when an order is delivered', async () => {
+        mocks.findFirst.mockResolvedValue({
+            lang: 'ru',
+            pushSubscription: {
+                endpoint: 'https://push.example.com/staff',
+            },
+        });
+        mocks.locationStaff.mockResolvedValue([
+            {
+                userId: 'employee-1',
+                user: {
+                    lang: 'ru',
+                    pushSubscription: {
+                        endpoint: 'https://push.example.com/staff',
+                    },
+                },
+            },
+        ]);
+
+        const notified = await PushService.notifyLocationStaffOrderDelivered(
+            { locationId: 'location-1' } as GraphQLContext,
+            { id: 'order-4', number: '1004' }
+        );
+
+        expect(notified).toBe(true);
+        expect(mocks.locationStaff).toHaveBeenCalledWith({
+            locationId: 'location-1',
+        });
+        expect(mocks.sendNotification).toHaveBeenCalledWith(
+            expect.objectContaining({
+                endpoint: 'https://push.example.com/staff',
+            }),
+            expect.stringContaining('Заказ №1004 доставлен.'),
+            expect.any(Object)
         );
     });
 });

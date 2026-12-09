@@ -218,6 +218,82 @@ describe('StaffOrders', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('supports dispatching, marking delivered, and completing a ready order', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            orders: [
+              {
+                id: 'order-delivery',
+                number: '1010',
+                customerName: 'Test Customer',
+                status: 'READY',
+                totalPrice: 40,
+                createdAt: new Date().toISOString(),
+                products: [],
+              },
+            ],
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            dispatchOrder: {
+              order: { id: 'order-delivery', status: 'SHIPPED' },
+              emailSent: true,
+              pushSent: true,
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            markOrderDelivered: {
+              order: { id: 'order-delivery', status: 'DELIVERED' },
+              staffNotified: true,
+            },
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        json: async () => ({
+          data: {
+            completeOrder: {
+              order: { id: 'order-delivery', status: 'COMPLETED' },
+            },
+          },
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<StaffOrders />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Hand over to delivery' })
+    );
+    expect(await screen.findByText('SHIPPED')).toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as delivered' })
+    );
+    expect(await screen.findByText('DELIVERED')).toBeInTheDocument();
+    expect(
+      screen.getByText('Order marked delivered. Location staff notified.')
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Complete order' })
+    );
+    expect(await screen.findByText('COMPLETED')).toBeInTheDocument();
+    expect(
+      screen.getByText('Order completed; sale recorded.')
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
   it('shows order details and updates status after starting production', async () => {
     const fetchMock = vi
       .fn()

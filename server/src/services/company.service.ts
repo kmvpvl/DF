@@ -40,6 +40,23 @@ export class CompanyService {
         return users;
     }
 
+    static async locationStaff(ctx: GraphQLContext) {
+        return await prisma.userLocationRoles.findMany({
+            where: {
+                locationId: ctx.locationId,
+                role: {
+                    in: [
+                        Role.EMPLOYEE,
+                        Role.MANAGER,
+                        Role.SUPERVISOR,
+                        Role.ADMIN,
+                    ],
+                },
+            },
+            include: { user: true },
+        });
+    }
+
     static async companyManagers(ctx: GraphQLContext) {
         const users = await prisma.userCompanyRoles.findMany({
             where: {

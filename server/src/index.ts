@@ -1255,6 +1255,42 @@ const resolvers = {
                 )),
             };
         },
+        dispatchOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => {
+            const order = await OrderService.dispatchOrder(ctx, orderId);
+            return {
+                order,
+                ...(await PushService.notifyCustomerOrderStatus(
+                    order,
+                    'shipped'
+                )),
+            };
+        },
+        markOrderDelivered: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => {
+            const order = await OrderService.markOrderDelivered(ctx, orderId);
+            return {
+                order,
+                staffNotified:
+                    await PushService.notifyLocationStaffOrderDelivered(
+                        ctx,
+                        order
+                    ),
+            };
+        },
+        completeOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => ({
+            order: await OrderService.completeOrder(ctx, orderId),
+        }),
         cancelOrder: async (
             _: unknown,
             { orderId }: { orderId: string },

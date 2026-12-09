@@ -291,7 +291,7 @@ export class PushService {
             customerUserId: string | null;
             customerEmail: string | null;
         },
-        status: 'accepted' | 'cancelled' | 'ready'
+        status: 'accepted' | 'cancelled' | 'ready' | 'shipped'
     ) {
         const message = this.getOrderStatusPushMessage(order.number, status);
         const customer = order.customerUserId
@@ -362,7 +362,7 @@ export class PushService {
 
     private static getOrderStatusPushMessage(
         orderNumber: string,
-        status: 'accepted' | 'cancelled' | 'ready'
+        status: 'accepted' | 'cancelled' | 'ready' | 'shipped'
     ): IPushMessage {
         if (status === 'accepted') {
             return {
@@ -416,6 +416,32 @@ export class PushService {
                 },
             };
         }
+        if (status === 'shipped') {
+            return {
+                title: {
+                    default: 'Order handed to delivery',
+                    ts: {
+                        de: 'Bestellung an den Kurier übergeben',
+                        fr: 'Commande remise au livreur',
+                        es: 'Pedido entregado al repartidor',
+                        ru: 'Заказ передан в доставку',
+                        it: 'Ordine consegnato al corriere',
+                        sr: 'Porudžbina predata dostavljaču',
+                    },
+                },
+                body: {
+                    default: `Your order #${orderNumber} has been handed to delivery.`,
+                    ts: {
+                        de: `Ihre Bestellung Nr. ${orderNumber} wurde an den Kurier übergeben.`,
+                        fr: `Votre commande n° ${orderNumber} a été remise au livreur.`,
+                        es: `Tu pedido n.º ${orderNumber} ha sido entregado al repartidor.`,
+                        ru: `Заказ №${orderNumber} передан в доставку.`,
+                        it: `Il tuo ordine n. ${orderNumber} è stato consegnato al corriere.`,
+                        sr: `Vaša porudžbina br. ${orderNumber} predata je dostavljaču.`,
+                    },
+                },
+            };
+        }
         return {
             title: {
                 default: 'Order ready',
@@ -449,7 +475,7 @@ export class PushService {
             customerUserId: string | null;
             customerEmail: string | null;
         },
-        status: 'accepted' | 'cancelled' | 'ready'
+        status: 'accepted' | 'cancelled' | 'ready' | 'shipped'
     ): { subject: IMLString; text: IMLString } {
         const orderLink = `${process.env.ORIGIN_CLIENT_URL}/customer/Orders/${encodeURIComponent(order.id)}`;
         if (status === 'accepted') {
@@ -500,6 +526,32 @@ export class PushService {
                         ru: `Ваш заказ №${order.number} готов.\n ${orderLink}`,
                         it: `Il tuo ordine n. ${order.number} è pronto.\n ${orderLink}`,
                         sr: `Vaša porudžbina br. ${order.number} je spremna.\n ${orderLink}`,
+                    },
+                },
+            };
+        }
+        if (status === 'shipped') {
+            return {
+                subject: {
+                    default: `Order #${order.number} handed to delivery\n ${orderLink}`,
+                    ts: {
+                        de: `Bestellung Nr. ${order.number} an den Kurier übergeben\n ${orderLink}`,
+                        fr: `Commande n° ${order.number} remise au livreur\n ${orderLink}`,
+                        es: `Pedido n.º ${order.number} entregado al repartidor\n ${orderLink}`,
+                        ru: `Заказ №${order.number} передан в доставку\n ${orderLink}`,
+                        it: `Ordine n. ${order.number} consegnato al corriere\n ${orderLink}`,
+                        sr: `Porudžbina br. ${order.number} predata dostavljaču\n ${orderLink}`,
+                    },
+                },
+                text: {
+                    default: `Your order #${order.number} has been handed to delivery.\n ${orderLink}`,
+                    ts: {
+                        de: `Ihre Bestellung Nr. ${order.number} wurde an den Kurier übergeben.\n ${orderLink}`,
+                        fr: `Votre commande n° ${order.number} a été remise au livreur.\n ${orderLink}`,
+                        es: `Tu pedido n.º ${order.number} ha sido entregado al repartidor.\n ${orderLink}`,
+                        ru: `Ваш заказ №${order.number} передан в доставку.\n ${orderLink}`,
+                        it: `Il tuo ordine n. ${order.number} è stato consegnato al corriere.\n ${orderLink}`,
+                        sr: `Vaša porudžbina br. ${order.number} predata je dostavljaču.\n ${orderLink}`,
                     },
                 },
             };
@@ -638,5 +690,63 @@ export class PushService {
                 error
             );
         }
+    }
+
+    static async notifyLocationStaffOrderDelivered(
+        ctx: GraphQLContext,
+        order: { id: string; number: string }
+    ) {
+        const users = await CompanyService.locationStaff(ctx);
+        const recipients = users.filter(
+            (user) =>
+                getPushSubscriptions(user.user.pushSubscription).length > 0
+        );
+        const message: IPushMessage = {
+            title: {
+                default: 'Order delivered',
+                ts: {
+                    de: 'Bestellung zugestellt',
+                    fr: 'Commande livrée',
+                    es: 'Pedido entregado',
+                    ru: 'Заказ доставлен',
+                    it: 'Ordine consegnato',
+                    sr: 'Porudžbina dostavljena',
+                },
+            },
+            body: {
+                default: `Order #${order.number} has been delivered.`,
+                ts: {
+                    de: `Bestellung Nr. ${order.number} wurde zugestellt.`,
+                    fr: `La commande n° ${order.number} a été livrée.`,
+                    es: `El pedido n.º ${order.number} ha sido entregado.`,
+                    ru: `Заказ №${order.number} доставлен.`,
+                    it: `L'ordine n. ${order.number} è stato consegnato.`,
+                    sr: `Porudžbina br. ${order.number} je dostavljena.`,
+                },
+            },
+        };
+        const url = `${process.env.ORIGIN_CLIENT_URL}/tool/Orders/${encodeURIComponent(order.id)}`;
+        const results = await Promise.allSettled(
+            recipients.map((recipient) =>
+                this.send(
+                    recipient.userId,
+                    message,
+                    url,
+                    recipient.user.lang ?? undefined
+                )
+            )
+        );
+        results.forEach((result, index) => {
+            if (result.status === 'rejected') {
+                console.error(
+                    `Push delivery failed for location user ${recipients[index].userId}:`,
+                    result.reason
+                );
+            }
+        });
+        return (
+            recipients.length > 0 &&
+            results.every((result) => result.status === 'fulfilled')
+        );
     }
 }
