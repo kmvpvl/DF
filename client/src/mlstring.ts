@@ -799,6 +799,17 @@ export const mlStrings = new Map([
     ]),
   ],
   [
+    `Disable push notifications`,
+    new Map([
+      [`de`, 'Push-Benachrichtigungen deaktivieren'],
+      [`fr`, 'Désactiver les notifications push'],
+      [`es`, 'Desactivar las notificaciones push'],
+      [`ru`, 'Отключить push-уведомления'],
+      [`it`, 'Disattiva le notifiche push'],
+      [`sr`, 'Onemogući push obaveštenja'],
+    ]),
+  ],
+  [
     `Push notifications enabled`,
     new Map([
       [`de`, 'Push-Benachrichtigungen aktiviert'],
