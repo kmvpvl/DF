@@ -1,4 +1,9 @@
-import { IMLString } from '@df/types/mlstring';
+import type {
+  CashierProductInput,
+  CashierSalesFilters,
+  ICashierOrder,
+  ICashierProduct,
+} from '@df/types/cashier';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
 import { MLSTRING_FIELDS } from '../../types/gql';
 import './StaffSales.css';
@@ -101,56 +106,14 @@ const COMPLETE_SALE_MUTATION = `
   }
 `;
 
-interface CashierVariant {
-  id: string;
-  label: IMLString | string;
-  isWeightBased: boolean;
-  weight: number;
-  weightUnit: string;
-  locationPrices: {
-    locationId: string;
-    individualPrice: number;
-    isAvailable: boolean;
-  }[];
-}
-
-interface CashierProduct {
-  id: string;
-  name: IMLString | string;
-  variants: CashierVariant[];
-  stockBalances: {
-    productId: string;
-    variantLabel: string | null;
-    physical_balance: number;
-    reserved_balance: number;
-  }[];
-}
-
-interface CashierOrder {
-  id: string;
-  number: string;
-  totalPrice: number;
-  paymentMethod: string | null;
-  isPaid: boolean;
-  createdAt: string;
-  products: {
-    id: string;
-    productId: string;
-    quantity: number;
-    variantLabel: string | null;
-    price: number | null;
-    product: { id: string; name: IMLString | string };
-  }[];
-}
-
 interface StaffSalesState extends IProtoState {
   loading: boolean;
   saving: boolean;
   error: string | null;
   notice: string | null;
-  products: CashierProduct[];
-  draft: CashierOrder | null;
-  sales: CashierOrder[];
+  products: ICashierProduct[];
+  draft: ICashierOrder | null;
+  sales: ICashierOrder[];
   search: string;
   selectedProductId: string;
   selectedVariantLabel: string;
@@ -168,7 +131,7 @@ function localDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function variantText(label: IMLString | string): string {
+function variantText(label: ICashierProduct['variants'][number]['label']): string {
   if (typeof label === 'string') return label;
   return label.default ?? Object.values(label.ts ?? {}).find(Boolean) ?? '';
 }
@@ -230,8 +193,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
 
   private refreshInventory = async () => {
     const data = await this.gql<{
-      getPublicProductsWithStock: CashierProduct[];
-      cashierDraft: CashierOrder | null;
+      getPublicProductsWithStock: ICashierProduct[];
+      cashierDraft: ICashierOrder | null;
     }>(INVENTORY_QUERY, { locationId: this.props.currentLocation });
     this.setState((state) => ({
       products: data.getPublicProductsWithStock,
@@ -249,12 +212,16 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
   };
 
   private loadSales = async () => {
-    const data = await this.gql<{ cashierSales: CashierOrder[] }>(SALES_QUERY, {
+    const filters: CashierSalesFilters = {
       fromDate: this.state.fromDate || null,
       toDate: this.state.toDate || null,
       productId: this.state.productFilter || null,
       paymentMethod: this.state.paymentFilter || null,
-    });
+    };
+    const data = await this.gql<{ cashierSales: ICashierOrder[] }>(
+      SALES_QUERY,
+      { ...filters }
+    );
     this.setState({ sales: data.cashierSales });
   };
 
@@ -274,17 +241,17 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
 
   private startSale = async () => {
     const data = await this.withSaving(() =>
-      this.gql<{ openCashierSale: CashierOrder }>(OPEN_SALE_MUTATION)
+      this.gql<{ openCashierSale: ICashierOrder }>(OPEN_SALE_MUTATION)
     );
     if (data) this.setState({ draft: data.openCashierSale, notice: 'Sale started.' });
   };
 
   private saveCart = async (
-    products: { productId: string; quantity: number; variantLabel: string | null }[]
+    products: CashierProductInput[]
   ) => {
     if (!this.state.draft) return;
     const data = await this.withSaving(() =>
-      this.gql<{ updateCashierCart: CashierOrder }>(UPDATE_CART_MUTATION, {
+      this.gql<{ updateCashierCart: ICashierOrder }>(UPDATE_CART_MUTATION, {
         orderId: this.state.draft!.id,
         products,
       })
@@ -397,7 +364,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       return;
     }
     const data = await this.withSaving(() =>
-      this.gql<{ completeCashierSale: CashierOrder }>(
+      this.gql<{ completeCashierSale: ICashierOrder }>(
         COMPLETE_SALE_MUTATION,
         {
           orderId: this.state.draft!.id,
@@ -428,7 +395,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     }
   };
 
-  private getAvailableQuantity(product: CashierProduct, variantLabel: string) {
+  private getAvailableQuantity(product: ICashierProduct, variantLabel: string) {
     const balance = product.stockBalances.find(
       (item) => item.variantLabel === variantLabel
     );

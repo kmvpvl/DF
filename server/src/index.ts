@@ -45,6 +45,10 @@ import { CreateBatchInput, CreateCertificateInput, CreateProcessMapInput, Search
 import { CreateCleanActionInput, CreateEquipmentInput, UpdateEquipmentInput } from '@df/types/clean';
 import { CreateMaterialInput, UpdateMaterialInput } from '@df/types/material';
 import { CreateMovementInput } from '@df/types/movement';
+import type {
+    CashierProductInput,
+    CashierSalesFilters,
+} from '@df/types/cashier';
 
 const DEFAULT_SESSION_DURATION_MINUTES = 2880; // 48 hours
 
@@ -304,12 +308,7 @@ const resolvers = {
             CashierService.draft(ctx),
         cashierSales: async (
             _: unknown,
-            filters: {
-                fromDate?: string;
-                toDate?: string;
-                productId?: string;
-                paymentMethod?: string;
-            },
+            filters: CashierSalesFilters,
             ctx: GraphQLContext
         ) => CashierService.sales(ctx, filters),
 
@@ -1069,7 +1068,7 @@ const resolvers = {
             {
                 orderId,
                 products,
-            }: { orderId: string; products: { productId: string; quantity: number; variantLabel?: string | null }[] },
+            }: { orderId: string; products: CashierProductInput[] },
             ctx: GraphQLContext
         ) => CashierService.updateCart(ctx, orderId, products),
         cancelCashierSale: async (

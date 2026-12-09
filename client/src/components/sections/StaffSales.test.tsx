@@ -3,9 +3,10 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ICashierOrder, ICashierProduct } from '@df/types/cashier';
 import StaffSales from './StaffSales';
 
-const product = {
+const product: ICashierProduct = {
   id: 'product-1',
   name: { default: 'Chocolate cake', ts: {} },
   variants: [
@@ -37,22 +38,7 @@ describe('StaffSales', () => {
   });
 
   it('starts a new cashier order and reserves the product when added', async () => {
-    let currentDraft: {
-      id: string;
-      number: string;
-      totalPrice: number;
-      paymentMethod: string | null;
-      isPaid: boolean;
-      createdAt: string;
-      products: {
-        id: string;
-        productId: string;
-        quantity: number;
-        variantLabel: string;
-        price: number;
-        product: { id: string; name: { default: string; ts: object } };
-      }[];
-    } | null = null;
+    let currentDraft: ICashierOrder | null = null;
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const request = JSON.parse(String(init.body));
       if (request.query.includes('CashierInventory')) {

@@ -1,5 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { MovementType, OrderStatus, Prisma } from '@prisma/client';
+import type {
+    CashierProductInput,
+    CashierSalesFilters,
+} from '@df/types/cashier';
 import { GraphQLContext } from '../index.js';
 import { OrderService } from './order.service.js';
 import { STAFF_ROLES, authorize } from '../utils/auth.js';
@@ -10,12 +14,6 @@ const PAYMENT_METHODS = [
     'CASH',
     'BANK_TRANSFER_7_DAYS',
 ];
-
-interface CashierProductInput {
-    productId: string;
-    quantity: number;
-    variantLabel?: string | null;
-}
 
 function lineKey(productId: string, variantLabel?: string | null): string {
     return `${productId}:${variantLabel ?? ''}`;
@@ -331,12 +329,7 @@ export class CashierService {
 
     static async sales(
         ctx: GraphQLContext,
-        filters: {
-            fromDate?: string;
-            toDate?: string;
-            productId?: string;
-            paymentMethod?: string;
-        }
+        filters: CashierSalesFilters = {}
     ) {
         const { locationId } = await this.authorizeCashier(ctx);
         const createdAt: Prisma.DateTimeFilter = {};
