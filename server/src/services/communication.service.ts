@@ -17,8 +17,8 @@ import type {
 import { GraphQLContext } from '../index.js';
 import { PushService } from './push.service.js';
 import type { IPushMessage } from '@df/types/pushes';
+import { STAFF_ROLES } from '../utils/auth.js';
 
-const STAFF_ROLES = [Role.EMPLOYEE, Role.MANAGER, Role.ADMIN, Role.SUPERVISOR];
 const CAMPAIGN_ROLES = [Role.MANAGER, Role.ADMIN];
 const MAX_MESSAGE_LENGTH = 10_000;
 const MAX_SUBJECT_LENGTH = 191;

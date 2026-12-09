@@ -3,6 +3,13 @@ import { prisma } from '../lib/prisma.js';
 import { Role } from '@prisma/client';
 import { GraphQLContext } from '../index.js';
 
+export const STAFF_ROLES = [
+    Role.EMPLOYEE,
+    Role.MANAGER,
+    Role.ADMIN,
+    Role.SUPERVISOR,
+];
+
 export async function authorize(
     ctx: GraphQLContext,
     requiredRoles?: Role | Role[] // Можно передать одну роль или массив

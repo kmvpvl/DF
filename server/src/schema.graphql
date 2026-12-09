@@ -55,6 +55,7 @@ type User {
     id: ID!
     name: String!
     fullName: String!
+    staffAccess: Boolean!
     entityType: EntityType!
     phone: String
     email: String!
@@ -1081,6 +1082,13 @@ type Query {
     orders(input: SearchOrderInput): [Order!]
     order(orderId: String!): Order
     getDraft: Order
+    cashierDraft: Order
+    cashierSales(
+        fromDate: String
+        toDate: String
+        productId: ID
+        paymentMethod: String
+    ): [Order!]!
     conversations(
         locationId: ID
         status: ConversationStatus
@@ -1120,6 +1128,10 @@ type Mutation {
     dispatchOrder(orderId: ID!): OrderDeliveryResult!
     markOrderDelivered(orderId: ID!): OrderDeliveredResult!
     completeOrder(orderId: ID!): OrderCompletedResult!
+    openCashierSale: Order!
+    updateCashierCart(orderId: ID!, products: [OrderProductInput!]!): Order!
+    cancelCashierSale(orderId: ID!): Boolean!
+    completeCashierSale(orderId: ID!, paymentMethod: String!): Order!
     createEquipment(input: CreateEquipmentInput!): Equipment!
     updateEquipment(id: ID!, input: UpdateEquipmentInput!): Equipment!
     deleteEquipment(id: ID!): Boolean!

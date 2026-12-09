@@ -1,9 +1,23 @@
 import { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { GraphQLContext } from '../index.js';
-import { authorize } from '../utils/auth.js';
+import { authorize, STAFF_ROLES } from '../utils/auth.js';
 
 export class CompanyService {
+    static async hasStaffAccess(ctx: GraphQLContext, userId: string) {
+        const [locationRole, companyRole] = await Promise.all([
+            ctx.prisma.userLocationRoles.findFirst({
+                where: { userId, role: { in: STAFF_ROLES } },
+                select: { role: true },
+            }),
+            ctx.prisma.userCompanyRoles.findFirst({
+                where: { userId, role: { in: STAFF_ROLES } },
+                select: { role: true },
+            }),
+        ]);
+        return locationRole !== null || companyRole !== null;
+    }
+
     static async info(ctx: GraphQLContext) {
         return prisma.company.findFirst({
             where: {

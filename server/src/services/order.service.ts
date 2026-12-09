@@ -175,7 +175,8 @@ export class OrderService {
         productId: string,
         qty: number,
         variantionLabel?: string,
-        modifierIds: string[] = []
+        modifierIds: string[] = [],
+        entityTypeOverride?: 'INDIVIDUAL' | 'LEGAL_ENTITY'
     ): Promise<number> {
         const locationId = ctx.locationId;
 
@@ -184,8 +185,8 @@ export class OrderService {
         }
 
         // 1. Проверяем тип пользователя
-        let isLegalEntity = false;
-        if (ctx.userId) {
+        let isLegalEntity = entityTypeOverride === 'LEGAL_ENTITY';
+        if (entityTypeOverride === undefined && ctx.userId) {
             const user = await prisma.user.findFirst({
                 where: { id: ctx.userId, blocked: false },
                 select: { entityType: true },

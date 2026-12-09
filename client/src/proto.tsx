@@ -23,6 +23,7 @@ export interface User {
   id: string;
   name: string;
   fullName: string;
+  staffAccess?: boolean;
   entityType: 'INDIVIDUAL' | 'LEGAL_ENTITY';
   email: string;
   phone?: string | null;
