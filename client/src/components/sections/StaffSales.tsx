@@ -503,7 +503,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                   }}
                 >
                   <option value={''}>Choose product...</option>
-                  {visibleProducts.map((product) => (
+                  {visibleProducts.sort((a, b)=>this.toString(a.name).localeCompare(this.toString(b.name))).map((product) => (
                     <option key={product.id} value={product.id}>
                       {this.toString(
                         typeof product.name === 'string'

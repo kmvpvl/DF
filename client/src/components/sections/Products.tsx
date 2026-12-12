@@ -270,38 +270,34 @@ class Products extends Proto<ProductsProps, ProductsState> {
                 JSON.stringify(product).toLowerCase().includes(searchTerm)
               );
             }
-            return (
+            return items.length && items.some(i=>ProductCard.isAvailable(i))?(
               <div key={chapterId} className="products-chapter">
                 <h3 className="products-chapter-title">
                   {chapter
                     ? this.toString(chapter.name)
                     : this.ML('Others')}
                 </h3>
-                {items.length > 0 ? (
-                  <div className="products-grid">
-                    {items.map((product) =>
-                      !this.state.showOnlyInStock ||
-                      ProductCard.isAvailable(product) ? (
-                        <ProductCard
-                          user={this.props.user}
-                          key={product.id}
-                          product={product}
-                          companyInfo={this.props.companyInfo} // Передаем пропсы для Proto
-                          currentLocation={this.props.currentLocation}
-                          onAddToBasket={this.handleAddClick}
-                          onAskAboutProduct={this.props.onAskAboutProduct}
-                          showOnlyInStock={this.state.showOnlyInStock ?? false}
-                        />
-                      ) : (
-                        <Fragment key={product.id}></Fragment>
-                      )
-                    )}
-                  </div>
-                ) : (
-                  <p className="products-chapter-empty">Coming soon…</p>
-                )}
+                <div className="products-grid">
+                  {items.map((product) =>
+                    !this.state.showOnlyInStock ||
+                    ProductCard.isAvailable(product) ? (
+                      <ProductCard
+                        user={this.props.user}
+                        key={product.id}
+                        product={product}
+                        companyInfo={this.props.companyInfo} // Передаем пропсы для Proto
+                        currentLocation={this.props.currentLocation}
+                        onAddToBasket={this.handleAddClick}
+                        onAskAboutProduct={this.props.onAskAboutProduct}
+                        showOnlyInStock={this.state.showOnlyInStock ?? false}
+                      />
+                    ) : (
+                      <Fragment key={product.id}></Fragment>
+                    )
+                  )}
+                </div>
               </div>
-            );
+            ):null;
           })}
         </div>
       </div>
