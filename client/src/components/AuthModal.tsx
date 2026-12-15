@@ -12,17 +12,22 @@ interface AuthModalProps {
   initialTab?: Tab;
   initialSignupEntityType?: 'INDIVIDUAL' | 'LEGAL_ENTITY';
   editingUser?: User | null;
+  passwordResetToken?: string | null;
   language: string;
 }
 
-type Tab = 'login' | 'signup';
+type Tab = 'login' | 'signup' | 'forgot' | 'reset';
 
 interface AuthModalState {
   tab: Tab;
   loading: boolean;
   error: string | null;
+  notice: string | null;
   loginEmail: string;
   loginPassword: string;
+  recoveryEmail: string;
+  resetPassword: string;
+  resetPasswordConfirmation: string;
   signupName: string;
   signupFullName: string;
   signupEntityType: 'INDIVIDUAL' | 'LEGAL_ENTITY';
@@ -76,6 +81,18 @@ const UPDATE_SESSION_USER_MUTATION = `
   }
 `;
 
+const REQUEST_PASSWORD_RESET_MUTATION = `
+  mutation RequestPasswordReset($email: String!, $lang: String) {
+    requestPasswordReset(email: $email, lang: $lang)
+  }
+`;
+
+const RESET_PASSWORD_MUTATION = `
+  mutation ResetPassword($token: String!, $password: String!) {
+    resetPassword(token: $token, password: $password)
+  }
+`;
+
 class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
   static contextType = I18nContext;
   declare context: I18nContextValue | null;
@@ -102,6 +119,7 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
       this.setState({
         tab: 'signup',
         error: null,
+        notice: null,
         signupName: editingUser.name,
         signupFullName: editingUser.fullName,
         signupEntityType: editingUser.entityType,
@@ -122,8 +140,9 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
     const signupEntityType = this.props.initialSignupEntityType ?? 'INDIVIDUAL';
 
     this.setState({
-      tab,
+      tab: this.props.passwordResetToken ? 'reset' : tab,
       error: null,
+      notice: null,
       signupEntityType,
       signupName: '',
       signupFullName: '',
@@ -142,8 +161,12 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
     tab: 'login',
     loading: false,
     error: null,
+    notice: null,
     loginEmail: '',
     loginPassword: '',
+    recoveryEmail: '',
+    resetPassword: '',
+    resetPasswordConfirmation: '',
     signupName: '',
     signupFullName: '',
     signupEntityType: 'INDIVIDUAL',
@@ -252,6 +275,90 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
     }
   };
 
+  handleRequestPasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const i18n = this.context;
+    if (!i18n) {
+      throw new Error('AuthModal must be used within I18nProvider');
+    }
+
+    this.setState({ error: null, notice: null, loading: true });
+    try {
+      await gql<{ requestPasswordReset: boolean }>(
+        REQUEST_PASSWORD_RESET_MUTATION,
+        {
+          email: this.state.recoveryEmail.trim(),
+          lang: this.props.language,
+        }
+      );
+      this.setState({
+        notice: i18n.dictionary.auth.passwordResetEmailSent,
+      });
+    } catch (err: unknown) {
+      this.setState({
+        error:
+          err instanceof Error
+            ? err.message
+            : i18n.dictionary.auth.passwordResetRequestFailed,
+      });
+    } finally {
+      this.setState({ loading: false });
+    }
+  };
+
+  handlePasswordReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const i18n = this.context;
+    if (!i18n) {
+      throw new Error('AuthModal must be used within I18nProvider');
+    }
+    const token = this.props.passwordResetToken;
+    if (!token) {
+      this.setState({
+        error: i18n.dictionary.auth.passwordResetInvalid,
+      });
+      return;
+    }
+    if (this.state.resetPassword !== this.state.resetPasswordConfirmation) {
+      this.setState({
+        error: i18n.dictionary.auth.passwordsDoNotMatch,
+      });
+      return;
+    }
+
+    this.setState({ error: null, notice: null, loading: true });
+    try {
+      await gql<{ resetPassword: boolean }>(RESET_PASSWORD_MUTATION, {
+        token,
+        password: this.state.resetPassword,
+      });
+      const url = new URL(window.location.href);
+      url.searchParams.delete('resetPassword');
+      window.history.replaceState(
+        {},
+        '',
+        `${url.pathname}${url.search}${url.hash}`
+      );
+      this.setState({
+        tab: 'login',
+        loginEmail: this.state.recoveryEmail,
+        loginPassword: '',
+        resetPassword: '',
+        resetPasswordConfirmation: '',
+        notice: i18n.dictionary.auth.passwordResetSuccess,
+      });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '';
+      this.setState({
+        error: message.includes('invalid or expired')
+          ? i18n.dictionary.auth.passwordResetInvalid
+          : message || i18n.dictionary.auth.passwordResetFailed,
+      });
+    } finally {
+      this.setState({ loading: false });
+    }
+  };
+
   handleProfileUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     const i18n = this.context;
@@ -326,7 +433,7 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
   };
 
   switchTab = (tab: Tab) => {
-    this.setState({ tab, error: null });
+    this.setState({ tab, error: null, notice: null });
   };
 
   render() {
@@ -341,8 +448,12 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
       tab,
       loading,
       error,
+      notice,
       loginEmail,
       loginPassword,
+      recoveryEmail,
+      resetPassword,
+      resetPasswordConfirmation,
       signupName,
       signupFullName,
       signupEntityType,
@@ -371,7 +482,11 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
                   ? dictionary.auth.editProfile
                   : tab === 'login'
                     ? dictionary.auth.welcomeBack
-                    : dictionary.auth.createAccount}
+                    : tab === 'signup'
+                      ? dictionary.auth.createAccount
+                      : tab === 'forgot'
+                        ? dictionary.auth.forgotPassword
+                        : dictionary.auth.createNewPassword}
               </h2>
               {isEditMode ? (
                 <p>{dictionary.auth.editProfileDescription}</p>
@@ -395,7 +510,7 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
             </button>
           </div>
 
-          {!isEditMode && (
+          {!isEditMode && (tab === 'login' || tab === 'signup') && (
             <div className="modal-tabs">
               <button
                 className={`modal-tab ${tab === 'login' ? 'active' : ''}`}
@@ -435,10 +550,86 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
                 autoComplete="current-password"
               />
               {error && <div className="modal-error">{error}</div>}
+              {notice && <div className="modal-success">{notice}</div>}
               <button className="btn-primary" type="submit" disabled={loading}>
                 {loading
                   ? dictionary.auth.submitLoginLoading
                   : dictionary.auth.submitLogin}
+              </button>
+              <button
+                className="btn-link"
+                type="button"
+                onClick={() => this.switchTab('forgot')}
+              >
+                {dictionary.auth.forgotPassword}
+              </button>
+            </form>
+          ) : !isEditMode && tab === 'forgot' ? (
+            <form
+              className="modal-form"
+              onSubmit={this.handleRequestPasswordReset}
+            >
+              <p>{dictionary.auth.passwordResetInstructions}</p>
+              <input
+                className="form-input"
+                type="email"
+                placeholder={dictionary.auth.email}
+                value={recoveryEmail}
+                onChange={(e) =>
+                  this.setState({ recoveryEmail: e.target.value })
+                }
+                required
+                autoComplete="email"
+              />
+              {error && <div className="modal-error">{error}</div>}
+              {notice && <div className="modal-success">{notice}</div>}
+              <button className="btn-primary" type="submit" disabled={loading}>
+                {loading
+                  ? dictionary.auth.passwordResetRequestLoading
+                  : dictionary.auth.passwordResetRequest}
+              </button>
+              <button
+                className="btn-link"
+                type="button"
+                onClick={() => this.switchTab('login')}
+              >
+                {dictionary.auth.backToLogin}
+              </button>
+            </form>
+          ) : !isEditMode && tab === 'reset' ? (
+            <form className="modal-form" onSubmit={this.handlePasswordReset}>
+              <p>{dictionary.auth.createNewPassword}</p>
+              <input
+                className="form-input"
+                type="password"
+                placeholder={dictionary.auth.newPassword}
+                value={resetPassword}
+                onChange={(e) =>
+                  this.setState({ resetPassword: e.target.value })
+                }
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+              <input
+                className="form-input"
+                type="password"
+                placeholder={dictionary.auth.confirmPassword}
+                value={resetPasswordConfirmation}
+                onChange={(e) =>
+                  this.setState({
+                    resetPasswordConfirmation: e.target.value,
+                  })
+                }
+                required
+                minLength={8}
+                autoComplete="new-password"
+              />
+              {error && <div className="modal-error">{error}</div>}
+              <button className="btn-primary" type="submit" disabled={loading}>
+                {loading
+                  ? dictionary.auth.passwordResetLoading
+                  : dictionary.auth.passwordResetSubmit}
               </button>
             </form>
           ) : (
@@ -485,8 +676,7 @@ class AuthModal extends React.Component<AuthModalProps, AuthModalState> {
                 onChange={(e) =>
                   this.setState({
                     signupEntityType: e.target.value as
-                      | 'INDIVIDUAL'
-                      | 'LEGAL_ENTITY',
+                      'INDIVIDUAL' | 'LEGAL_ENTITY',
                   })
                 }
                 aria-label={dictionary.auth.buyerType}

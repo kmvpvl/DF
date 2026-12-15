@@ -62,6 +62,9 @@ Server runs on `http://localhost:5000`
   `/tool/Conversations/<conversationId>`; staff replies link customers to
   `/customer/Conversations/<conversationId>`. Set `ORIGIN_CLIENT_URL` for
   absolute links in notification emails.
+- Password recovery emails include a temporary token and a link to create a
+  new password. Tokens are single-use and expire after one hour; set
+  `ORIGIN_CLIENT_URL` and the SMTP settings to enable recovery emails.
 - Staff with manager or administrator access create and send a
   `BroadcastCampaign`. Only users opted into that location receive it.
   Customers manage that preference with `setLocationMarketingConsent` and

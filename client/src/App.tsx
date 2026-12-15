@@ -203,7 +203,9 @@ class App extends Proto<AppProps, AppState> {
         : undefined,
     isLoadingBasket: false,
     basketOpen: false,
-    authOpen: false,
+    authOpen:
+      typeof window !== 'undefined' &&
+      Boolean(new URLSearchParams(window.location.search).get('resetPassword')),
     authInitialTab: 'login',
     authInitialSignupEntityType: 'INDIVIDUAL',
     authEditingUser: null,
@@ -721,6 +723,15 @@ class App extends Proto<AppProps, AppState> {
   };
 
   handleCloseAuth = () => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('resetPassword');
+      window.history.replaceState(
+        {},
+        '',
+        `${url.pathname}${url.search}${url.hash}`
+      );
+    }
     this.setState({
       authOpen: false,
       pendingProduct: null,
@@ -995,6 +1006,10 @@ class App extends Proto<AppProps, AppState> {
       throw new Error('App must be used within I18nProvider');
     }
 
+    const passwordResetToken =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('resetPassword')
+        : null;
     const {
       user,
       currentPage,
@@ -1033,6 +1048,7 @@ class App extends Proto<AppProps, AppState> {
             initialTab={authInitialTab}
             initialSignupEntityType={authInitialSignupEntityType}
             editingUser={authEditingUser}
+            passwordResetToken={passwordResetToken}
             language={this.getLanguage()}
           />
         )}
@@ -1194,6 +1210,7 @@ class App extends Proto<AppProps, AppState> {
             initialTab={authInitialTab}
             initialSignupEntityType={authInitialSignupEntityType}
             editingUser={authEditingUser}
+            passwordResetToken={passwordResetToken}
             language={this.getLanguage()}
           />
         )}

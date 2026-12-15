@@ -59,7 +59,7 @@ main {
   letter-spacing: 0.08em;
   line-height: 1;
 }
-.navbar-links {
+.navbar-links{
   display: flex;
   list-style: none;
   gap: 0.3rem;
@@ -2201,6 +2201,22 @@ textarea.form-input {
   border-radius: 6px;
   padding: 0.6rem 0.9rem;
 }
+.modal-success {
+  font-size: 0.85rem;
+  color: #246b3c;
+  background: #edf8ef;
+  border-radius: 6px;
+  padding: 0.6rem 0.9rem;
+}
+.btn-link {
+  background: none;
+  border: none;
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  padding: 0.25rem;
+  text-decoration: underline;
+}
 .modal-form .btn-primary {
   width: 100%;
   margin-top: 0.25rem;
@@ -2238,7 +2254,7 @@ textarea.form-input {
     font-size: 1rem;
     letter-spacing: 0.06em;
   }
-  .navbar-links{
+  .navbar-links {
     display: none;
   }
   .navbar-tool-center {

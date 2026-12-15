@@ -1112,6 +1112,8 @@ type Mutation {
     createUser(input: CreateUserInput!): User!
     setUserLanguage(lang: String!): User!
     login(email: String!, password: String!, lang: String): User!
+    requestPasswordReset(email: String!, lang: String): Boolean!
+    resetPassword(token: String!, password: String!): Boolean!
     updateSessionUser(input: UpdateSessionUserInput!): User!
     savePushSubscription(subscription: JSON!): User!
     removePushSubscription(endpoint: String!): User!

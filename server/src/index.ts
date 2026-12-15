@@ -2,6 +2,7 @@ import { ApolloServer } from '@apollo/server';
 import { expressMiddleware } from '@as-integrations/express4';
 import express, { type Request, type Response } from 'express';
 import bcrypt from 'bcrypt';
+import { createHash, randomBytes } from 'node:crypto';
 import cors, { type CorsOptions } from 'cors';
 import session from 'express-session';
 import fs from 'node:fs';
@@ -637,6 +638,100 @@ const resolvers = {
             });
 
             return user;
+        },
+        requestPasswordReset: async (
+            _: unknown,
+            { email, lang }: { email: string; lang?: string }
+        ) => {
+            const user = await prisma.user.findFirst({
+                where: { email: email.trim(), blocked: false },
+                select: { id: true, email: true, lang: true },
+            });
+
+            if (!user) return true;
+
+            const token = randomBytes(32).toString('hex');
+            const tokenHash = createHash('sha256').update(token).digest('hex');
+            const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+            await prisma.user.update({
+                where: { id: user.id },
+                data: {
+                    passwordResetTokenHash: tokenHash,
+                    passwordResetExpiresAt: expiresAt,
+                },
+            });
+
+            const clientOrigin = process.env.ORIGIN_CLIENT_URL;
+            if (!clientOrigin) {
+                throw new Error('ORIGIN_CLIENT_URL is not configured');
+            }
+            const resetUrl = new URL(clientOrigin);
+            resetUrl.searchParams.set('resetPassword', token);
+            const language = lang ?? user.lang ?? 'en';
+            resetUrl.searchParams.set('lang', language);
+
+            const translations: Record<
+                string,
+                {
+                    subject: string;
+                    body: string;
+                    tokenLabel: string;
+                    linkLabel: string;
+                }
+            > = {
+                en: {
+                    subject: 'Reset your DolceForte password',
+                    body: 'Use the temporary token and link below to create a new password. This token expires in 1 hour.',
+                    tokenLabel: 'Temporary token',
+                    linkLabel: 'Create a new password',
+                },
+                ru: {
+                    subject: 'Сброс пароля DolceForte',
+                    body: 'Используйте временный токен и ссылку ниже, чтобы создать новый пароль. Срок действия токена — 1 час.',
+                    tokenLabel: 'Временный токен',
+                    linkLabel: 'Создать новый пароль',
+                },
+                sr: {
+                    subject: 'Resetovanje DolceForte lozinke',
+                    body: 'Koristite privremeni token i link ispod da napravite novu lozinku. Token istice za 1 sat.',
+                    tokenLabel: 'Privremeni token',
+                    linkLabel: 'Napravite novu lozinku',
+                },
+            };
+            const message = translations[language] ?? translations.en;
+            await PushService.sendEmail(
+                user.email,
+                message.subject,
+                `${message.body}\n\n${message.tokenLabel}: ${token}\n${message.linkLabel}: ${resetUrl.toString()}`
+            );
+            return true;
+        },
+        resetPassword: async (
+            _: unknown,
+            { token, password }: { token: string; password: string }
+        ) => {
+            if (password.length < 8) {
+                throw new Error('Password must be at least 8 characters');
+            }
+
+            const tokenHash = createHash('sha256').update(token).digest('hex');
+            const passwordHash = await bcrypt.hash(password, 10);
+            const result = await prisma.user.updateMany({
+                where: {
+                    passwordResetTokenHash: tokenHash,
+                    passwordResetExpiresAt: { gt: new Date() },
+                    blocked: false,
+                },
+                data: {
+                    passwordHash,
+                    passwordResetTokenHash: null,
+                    passwordResetExpiresAt: null,
+                },
+            });
+            if (result.count !== 1) {
+                throw new Error('Password reset token is invalid or expired');
+            }
+            return true;
         },
         createUser: async (
             _: unknown,

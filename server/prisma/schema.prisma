@@ -149,6 +149,8 @@ model User {
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
   blocked           Boolean             @default(false)
+  passwordResetTokenHash String?
+  passwordResetExpiresAt DateTime?
   cleanActions      CleanAction[]       @relation("PerformerRelation")
   supervisedActions CleanAction[]       @relation("SupervisorRelation")
   companies         Company[]
