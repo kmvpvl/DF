@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -25,6 +26,7 @@ describe('App', () => {
   });
 
   afterEach(() => {
+    cleanup();
     vi.unstubAllGlobals();
   });
 
@@ -39,6 +41,142 @@ describe('App', () => {
       </I18nProvider>
     );
     expect(screen.getAllByText('DolceForte').length).toBeGreaterThan(0);
+  });
+
+  it('requires an unauthenticated user to choose and persist a location', async () => {
+    const storedValues = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) =>
+        storedValues.set(key, value)
+      ),
+      removeItem: vi.fn((key: string) => storedValues.delete(key)),
+    });
+    mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      return {
+        json: async () =>
+          query.includes('SessionUser')
+            ? { data: { sessionUser: null } }
+            : query.includes('companyInfo')
+              ? {
+                  data: {
+                    companyInfo: {
+                      id: 'company-1',
+                      name: 'DolceForte',
+                      locations: [
+                        {
+                          id: 'location-1',
+                          name: 'Belgrade',
+                          currencySymbol: 'din',
+                        },
+                        {
+                          id: 'location-2',
+                          name: 'Novi Sad',
+                          currencySymbol: 'din',
+                        },
+                      ],
+                    },
+                    chapters: [],
+                  },
+                }
+              : { data: { getPublicProductsWithStock: [] } },
+      };
+    });
+
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(
+      mockFetch.mock.calls.some(([, init]) => {
+        const { query } = JSON.parse(String(init.body)) as { query: string };
+        return query.includes('getPublicProductsWithStock');
+      })
+    ).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Belgrade' }));
+
+    await waitFor(() => {
+      expect(storedValues.get('dolceforte.locationId')).toBe('location-1');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      const productRequests = mockFetch.mock.calls
+        .map(([, init]) => init as RequestInit)
+        .filter((init) => {
+          const { query } = JSON.parse(String(init.body)) as { query: string };
+          return query.includes('getPublicProductsWithStock');
+        });
+      const productRequest = productRequests[productRequests.length - 1];
+      expect(productRequest?.headers).toMatchObject({
+        'df-location-id': 'location-1',
+      });
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change location: Belgrade' })
+    );
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Novi Sad' }));
+    await waitFor(() => {
+      expect(storedValues.get('dolceforte.locationId')).toBe('location-2');
+    });
+  });
+
+  it('clears a saved location that is not in the company location list', async () => {
+    const storedValues = new Map<string, string>([
+      ['dolceforte.locationId', 'removed-location'],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) =>
+        storedValues.set(key, value)
+      ),
+      removeItem: vi.fn((key: string) => storedValues.delete(key)),
+    });
+    mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      return {
+        json: async () =>
+          query.includes('SessionUser')
+            ? { data: { sessionUser: null } }
+            : query.includes('companyInfo')
+              ? {
+                  data: {
+                    companyInfo: {
+                      id: 'company-1',
+                      name: 'DolceForte',
+                      locations: [
+                        {
+                          id: 'location-1',
+                          name: 'Belgrade',
+                          currencySymbol: 'din',
+                        },
+                        {
+                          id: 'location-2',
+                          name: 'Novi Sad',
+                          currencySymbol: 'din',
+                        },
+                      ],
+                    },
+                    chapters: [],
+                  },
+                }
+              : { data: { getPublicProductsWithStock: [] } },
+      };
+    });
+
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(storedValues.has('dolceforte.locationId')).toBe(false);
   });
 
   it('auto logs in a user on app visit when server session is valid', async () => {
@@ -65,22 +203,28 @@ describe('App', () => {
     expect(await screen.findByText('Hi, Marco')).toBeInTheDocument();
   });
 
-  it('keeps restored user when a concurrent products response arrives', async () => {
+  it('keeps restored user when concurrent company information arrives', async () => {
     let resolveSessionResponse!: (value: {
       data: { sessionUser: object };
     }) => void;
-    let resolveProductsResponse!: (value: {
-      data: { companyInfo: null; getPublicProductsWithStock: [] };
+    let resolveCompanyResponse!: (value: {
+      data: { companyInfo: null; chapters: [] };
     }) => void;
     mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
       const request = JSON.parse(String(init.body)) as { query: string };
+      if (
+        !request.query.includes('SessionUser') &&
+        !request.query.includes('companyInfo')
+      ) {
+        return { json: async () => ({ data: { getDraft: null } }) };
+      }
       return {
         json: () =>
           new Promise((resolve) => {
             if (request.query.includes('SessionUser')) {
               resolveSessionResponse = resolve;
             } else {
-              resolveProductsResponse = resolve;
+              resolveCompanyResponse = resolve;
             }
           }),
       };
@@ -103,13 +247,13 @@ describe('App', () => {
 
     await waitFor(() => {
       expect(resolveSessionResponse).toBeTypeOf('function');
-      expect(resolveProductsResponse).toBeTypeOf('function');
+      expect(resolveCompanyResponse).toBeTypeOf('function');
     });
 
     await act(async () => {
       resolveSessionResponse({ data: { sessionUser: restoredUser } });
-      resolveProductsResponse({
-        data: { companyInfo: null, getPublicProductsWithStock: [] },
+      resolveCompanyResponse({
+        data: { companyInfo: null, chapters: [] },
       });
     });
 

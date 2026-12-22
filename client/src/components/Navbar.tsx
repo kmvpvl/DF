@@ -11,6 +11,7 @@ interface NavbarProps extends IProtoProps {
   onCustomerClick: () => void;
   onToolClick: () => void;
   onHomeClick: () => void;
+  onLocationClick: () => void;
   onToolChapterChange: (chapter: string) => void;
   onLanguageChanged: (newLang: string) => void;
 }
@@ -40,6 +41,8 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
     const { language, languages, setLanguage } = i18n;
     const {
       user,
+      companyInfo,
+      currentLocation,
       isToolPage,
       isStaffUser,
       basketCount,
@@ -48,6 +51,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
       onBasketClick,
       onToolClick,
       onHomeClick,
+      onLocationClick,
       onToolChapterChange,
       onLanguageChanged,
     } = this.props;
@@ -120,6 +124,22 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
         )}
 
         <div className="navbar-right">
+          {companyInfo && companyInfo?.locations.length > 1 ? (
+            <button
+              className="location-btn"
+              type="button"
+              aria-label={`${this.ML('Change location').toString()}: ${companyInfo.locations.find((location) => location.id === currentLocation)?.name ?? this.ML('Select location').toString()}`}
+              title={this.ML('Change location').toString()}
+              onClick={onLocationClick}
+            >
+              <span aria-hidden="true">📍</span>
+              <span className="location-btn-name">
+                {companyInfo.locations.find(
+                  (location) => location.id === currentLocation
+                )?.name ?? this.ML('Select location').toString()}
+              </span>
+            </button>
+          ) : null}
           {!isToolPage && (
             <button
               className="basket-btn"

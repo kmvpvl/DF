@@ -153,6 +153,37 @@ main {
   gap: 0.3rem;
   flex-shrink: 0;
 }
+.location-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 180px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-light);
+  padding: 0.28rem 0.45rem;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.location-btn:hover {
+  background: var(--bg-alt);
+  color: var(--primary);
+}
+.navbar-tool .location-btn {
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #f6dcc0;
+}
+.navbar-tool .location-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+.location-btn-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .language-select-wrap {
   display: flex;
   align-items: center;
@@ -2220,6 +2251,36 @@ textarea.form-input {
 .modal-form .btn-primary {
   width: 100%;
   margin-top: 0.25rem;
+}
+.location-picker-overlay {
+  z-index: 1001;
+}
+.location-picker {
+  max-width: 460px;
+}
+.location-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.location-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  padding: 0.8rem 1rem;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.location-option:hover,
+.location-option.selected {
+  border-color: var(--primary);
+  background: var(--bg-alt);
 }
 .loading-text {
   text-align: center;

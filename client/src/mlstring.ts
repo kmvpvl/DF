@@ -3152,6 +3152,61 @@ Ne preporučujemo ponovno zagrevanje jela u mikrotalasnoj pećnici, jer mikrota
 
 const communicationStrings: [string, Record<string, string>][] = [
   [
+    'Change location',
+    {
+      de: 'Standort ändern',
+      fr: 'Changer de lieu',
+      es: 'Cambiar ubicación',
+      ru: 'Изменить точку',
+      it: 'Cambia sede',
+      sr: 'Promeni lokaciju',
+    },
+  ],
+  [
+    'Select location',
+    {
+      de: 'Standort auswählen',
+      fr: 'Sélectionner un lieu',
+      es: 'Seleccionar ubicación',
+      ru: 'Выбрать точку',
+      it: 'Seleziona sede',
+      sr: 'Izaberite lokaciju',
+    },
+  ],
+  [
+    'Choose your location',
+    {
+      de: 'Wählen Sie Ihren Standort',
+      fr: 'Choisissez votre lieu',
+      es: 'Elige tu ubicación',
+      ru: 'Выберите точку',
+      it: 'Scegli la tua sede',
+      sr: 'Izaberite svoju lokaciju',
+    },
+  ],
+  [
+    'Select the location you want to use.',
+    {
+      de: 'Wählen Sie den Standort aus, den Sie verwenden möchten.',
+      fr: 'Sélectionnez le lieu que vous souhaitez utiliser.',
+      es: 'Selecciona la ubicación que quieres usar.',
+      ru: 'Выберите точку, которую хотите использовать.',
+      it: 'Seleziona la sede che vuoi utilizzare.',
+      sr: 'Izaberite lokaciju koju želite da koristite.',
+    },
+  ],
+  [
+    'Close location selector',
+    {
+      de: 'Standortauswahl schließen',
+      fr: 'Fermer le sélecteur de lieu',
+      es: 'Cerrar selector de ubicación',
+      ru: 'Закрыть выбор точки',
+      it: 'Chiudi selezione sede',
+      sr: 'Zatvori izbor lokacije',
+    },
+  ],
+  [
     'Conversation',
     {
       de: 'Unterhaltung',

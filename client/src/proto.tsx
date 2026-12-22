@@ -40,6 +40,9 @@ export interface IProtoState {
   companyInfo?: ICompany | null;
   currentLocation?: string | null;
 }
+
+export const LOCATION_STORAGE_KEY = 'dolceforte.locationId';
+
 export default class Proto<
   IProps extends IProtoProps,
   IState extends IProtoState,
@@ -119,13 +122,21 @@ export default class Proto<
     query: string,
     variables: Record<string, unknown> = {}
   ): Promise<T> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'df-company-id': '088e3a63cbcd11f1ba2cd256a398ea10',
+    };
+    const locationId =
+      typeof window === 'undefined'
+        ? null
+        : localStorage.getItem(LOCATION_STORAGE_KEY);
+    if (locationId) {
+      headers['df-location-id'] = locationId;
+    }
+
     const response = await fetch(API_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'df-company-id': '088e3a63cbcd11f1ba2cd256a398ea10',
-        'df-location-id': '233c58f8cbcd11f1ba2cd256a398ea10',
-      },
+      headers,
       credentials: 'include',
       body: JSON.stringify({ query, variables }),
     });

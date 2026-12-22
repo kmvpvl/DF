@@ -13,7 +13,12 @@ import Tool from './components/sections/Tool.tsx';
 //import About from './components/sections/About';
 import { I18nContext, type I18nContextValue } from './i18n/I18nContext';
 import './App.css';
-import Proto, { IProtoProps, IProtoState, User } from './proto';
+import Proto, {
+  IProtoProps,
+  IProtoState,
+  LOCATION_STORAGE_KEY,
+  User,
+} from './proto';
 import Instructions from './components/sections/instructions.tsx';
 import {
   IOrder,
@@ -106,7 +111,7 @@ const SEND_ORDER_BY_EMAIL_MUTATION = `
   }
 `;
 
-const QUERY_PUBLIC_STOCKS = `
+const QUERY_COMPANY_INFO = `
 query {
   companyInfo {
     id
@@ -125,6 +130,16 @@ query {
     createdAt
     updatedAt
   }
+  chapters {
+    id
+    name ${MLSTRING_FIELDS}
+    description ${MLSTRING_FIELDS}
+    sortOrder
+  }
+}`;
+
+const QUERY_PUBLIC_STOCKS = `
+query {
   getPublicProductsWithStock {
     ${PUBLIC_PRODUCT_FIELDS}
     stockBalances {
@@ -134,12 +149,6 @@ query {
       physical_balance
       reserved_balance
     }
-  }
-  chapters {
-    id
-    name ${MLSTRING_FIELDS}
-    description ${MLSTRING_FIELDS}
-    sortOrder
   }
 }`;
 
@@ -172,6 +181,7 @@ interface AppState extends IProtoState {
   showDeliveryRules?: boolean;
   showPrivacyPolicy?: boolean;
   showTermsOfUse?: boolean;
+  locationPickerOpen: boolean;
 }
 
 interface SessionUserQueryData {
@@ -215,25 +225,62 @@ class App extends Proto<AppProps, AppState> {
     products: [],
     chapters: [],
     isPushSubscribedOnCurrentDevice: false,
+    locationPickerOpen: false,
   };
 
-  async fetchProducts() {
+  async fetchCompanyInfo() {
     try {
       const data = await this.gql<{
         companyInfo: ICompany | null;
-        getPublicProductsWithStock: PublicProductData[];
         chapters: IChapter[];
+      }>(QUERY_COMPANY_INFO);
+      const { companyInfo, chapters } = data;
+      const locations = companyInfo?.locations ?? [];
+      const savedLocationId = localStorage.getItem(LOCATION_STORAGE_KEY);
+      const savedLocationIsValid = locations.some(
+        (location) => location.id === savedLocationId
+      );
+      let currentLocation = savedLocationIsValid ? savedLocationId : null;
+      if (savedLocationId && !savedLocationIsValid) {
+        localStorage.removeItem(LOCATION_STORAGE_KEY);
+      }
+      if (locations.length === 1) {
+        currentLocation = locations[0].id;
+        localStorage.setItem(LOCATION_STORAGE_KEY, currentLocation);
+      }
+      this.setState(
+        {
+          companyInfo,
+          currentLocation,
+          locationPickerOpen: locations.length > 1 && !currentLocation,
+          chapters: Array.isArray(chapters) ? chapters : [],
+        },
+        () => {
+          if (currentLocation) {
+            void this.fetchProducts();
+            if (this.state.user) {
+              void this.getReserves();
+            }
+          }
+        }
+      );
+    } catch (error) {
+      console.error('Failed to load company information:', error);
+    }
+  }
+
+  async fetchProducts() {
+    if (!this.state.currentLocation) return;
+
+    try {
+      const data = await this.gql<{
+        getPublicProductsWithStock: PublicProductData[];
       }>(QUERY_PUBLIC_STOCKS);
-      const { companyInfo, getPublicProductsWithStock, chapters } = data;
+      const { getPublicProductsWithStock } = data;
       if (!Array.isArray(getPublicProductsWithStock)) {
         throw new Error('Products response does not contain a product list.');
       }
-      this.setState({
-        companyInfo,
-        currentLocation: companyInfo?.locations[0]?.id ?? null,
-        products: getPublicProductsWithStock,
-        chapters: Array.isArray(chapters) ? chapters : [],
-      });
+      this.setState({ products: getPublicProductsWithStock });
     } catch (error) {
       console.error('Failed to load public products:', error);
     }
@@ -242,7 +289,7 @@ class App extends Proto<AppProps, AppState> {
   componentDidMount() {
     void this.restoreSessionFromServer();
     this.scheduleSessionSync();
-    this.fetchProducts();
+    void this.fetchCompanyInfo();
     window.addEventListener('popstate', this.syncPageFromLocation);
   }
 
@@ -311,6 +358,40 @@ class App extends Proto<AppProps, AppState> {
     return user?.staffAccess === true;
   };
 
+  private openLocationPicker = () => {
+    this.setState({ locationPickerOpen: true });
+  };
+
+  private selectLocation = (locationId: string) => {
+    const location = this.state.companyInfo?.locations.find(
+      (companyLocation) => companyLocation.id === locationId
+    );
+    if (!location) {
+      console.error(`Cannot select unknown location '${locationId}'.`);
+      return;
+    }
+
+    localStorage.setItem(LOCATION_STORAGE_KEY, location.id);
+    this.setState(
+      {
+        currentLocation: location.id,
+        locationPickerOpen: false,
+      },
+      () => {
+        void this.fetchProducts();
+        if (this.state.user) {
+          void this.getReserves();
+        }
+      }
+    );
+  };
+
+  private closeLocationPicker = () => {
+    if (this.state.currentLocation) {
+      this.setState({ locationPickerOpen: false });
+    }
+  };
+
   private clearSessionSync = () => {
     if (this.sessionSyncTimeoutId) {
       clearTimeout(this.sessionSyncTimeoutId);
@@ -366,7 +447,7 @@ class App extends Proto<AppProps, AppState> {
 
       this.setState({ user: user ?? null }, () => {
         void this.refreshPushSubscriptionState(user ?? null);
-        if (user) void this.getReserves();
+        if (user && this.state.currentLocation) void this.getReserves();
       });
     } catch (error) {
       if (requestId !== this.sessionRestoreRequestId) return;
@@ -1028,6 +1109,54 @@ class App extends Proto<AppProps, AppState> {
     const isToolPage = currentPage === 'tool';
     const canAccessTool = isToolPage && isStaffUser;
 
+    const locationPicker =
+      this.state.locationPickerOpen && companyInfo ? (
+        <div className="modal-overlay location-picker-overlay">
+          <section
+            className="modal location-picker"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="location-picker-title"
+          >
+            <header className="modal-header">
+              <div className="modal-header-text">
+                <h2 id="location-picker-title">
+                  {this.ML('Choose your location').toString()}
+                </h2>
+                <p>
+                  {this.ML('Select the location you want to use.').toString()}
+                </p>
+              </div>
+              {this.state.currentLocation && (
+                <button
+                  className="modal-close"
+                  type="button"
+                  aria-label={this.ML('Close location selector').toString()}
+                  onClick={this.closeLocationPicker}
+                >
+                  ×
+                </button>
+              )}
+            </header>
+            <div className="location-options">
+              {companyInfo.locations.map((location) => (
+                <button
+                  className={`location-option${location.id === this.state.currentLocation ? ' selected' : ''}`}
+                  key={location.id}
+                  type="button"
+                  onClick={() => this.selectLocation(location.id)}
+                >
+                  <span>{location.name}</span>
+                  {location.id === this.state.currentLocation && (
+                    <span aria-hidden="true">✓</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : null;
+
     return this.state.currentPage === 'customer' ? (
       <>
         <Customer
@@ -1052,11 +1181,14 @@ class App extends Proto<AppProps, AppState> {
             language={this.getLanguage()}
           />
         )}
+        {locationPicker}
       </>
     ) : (
       <div className="app">
         <Navbar
           user={user}
+          companyInfo={companyInfo}
+          currentLocation={this.state.currentLocation}
           isToolPage={isToolPage}
           isStaffUser={isStaffUser}
           basketCount={basketCount}
@@ -1067,6 +1199,7 @@ class App extends Proto<AppProps, AppState> {
           onHomeClick={this.handleOpenHomePage}
           activeToolChapter={activeToolChapter}
           onToolChapterChange={this.handleToolChapterChange}
+          onLocationClick={this.openLocationPicker}
           onLanguageChanged={(lang) =>
             this.gql(
               `mutation setUserLanguage($lang: String!){
@@ -1261,6 +1394,7 @@ class App extends Proto<AppProps, AppState> {
             onClose={() => this.setState({ showTermsOfUse: false })}
           />
         )}
+        {locationPicker}
       </div>
     );
   }
