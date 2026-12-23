@@ -3528,6 +3528,37 @@ const communicationStrings: [string, Record<string, string>][] = [
   ]
 ];
 
+const productionStrings: [string, Record<string, string>][] = [
+  ['Production orders', { ru: 'Производственные заказы', sr: 'Proizvodni nalozi', de: 'Produktionsaufträge', fr: 'Ordres de production', es: 'Órdenes de producción', it: 'Ordini di produzione' }],
+  ['Reorder points', { ru: 'Точки перезаказа', sr: 'Tačke dopune', de: 'Nachbestellpunkte', fr: 'Points de réapprovisionnement', es: 'Puntos de reposición', it: 'Punti di riordino' }],
+  ['Create order', { ru: 'Создать заказ', sr: 'Napravi nalog', de: 'Auftrag erstellen', fr: 'Créer une commande', es: 'Crear pedido', it: 'Crea ordine' }],
+  ['Production location', { ru: 'Цех / площадка', sr: 'Proizvodno mesto', de: 'Produktionsstandort', fr: 'Site de production', es: 'Lugar de producción', it: 'Sede di produzione' }],
+  ['Destination location', { ru: 'Локация-получатель', sr: 'Odredišna lokacija', de: 'Ziellager', fr: 'Lieu de destination', es: 'Ubicación de destino', it: 'Destinazione' }],
+  ['Process map', { ru: 'Техкарта', sr: 'Tehnološka karta', de: 'Arbeitsplan', fr: 'Feuille de procédé', es: 'Hoja de proceso', it: 'Scheda di processo' }],
+  ['Planned', { ru: 'Планово', sr: 'Planirano', de: 'Geplant', fr: 'Planifié', es: 'Planificado', it: 'Pianificato' }],
+  ['Actual quantity', { ru: 'Фактическое количество', sr: 'Stvarna količina', de: 'Istmenge', fr: 'Quantité réelle', es: 'Cantidad real', it: 'Quantità effettiva' }],
+  ['Complete', { ru: 'Завершить', sr: 'Završi', de: 'Abschließen', fr: 'Terminer', es: 'Completar', it: 'Completa' }],
+  ['Reorder point', { ru: 'Точка перезаказа', sr: 'Tačka dopune', de: 'Nachbestellpunkt', fr: 'Point de réapprovisionnement', es: 'Punto de reposición', it: 'Punto di riordino' }],
+  ['Minimum quantity', { ru: 'Минимальный остаток', sr: 'Minimalna količina', de: 'Mindestmenge', fr: 'Quantité minimale', es: 'Cantidad mínima', it: 'Quantità minima' }],
+  ['Target quantity', { ru: 'Целевой остаток', sr: 'Ciljna količina', de: 'Sollmenge', fr: 'Quantité cible', es: 'Cantidad objetivo', it: 'Quantità target' }],
+  ['Minimum order quantity', { ru: 'Минимальная партия', sr: 'Minimalna količina narudžbine', de: 'Mindestbestellmenge', fr: 'Quantité minimale de commande', es: 'Cantidad mínima de pedido', it: 'Quantità minima ordine' }],
+  ['Lead time, hours', { ru: 'Время производства, ч', sr: 'Vreme proizvodnje, č', de: 'Lieferzeit, Std.', fr: 'Délai, heures', es: 'Tiempo de entrega, horas', it: 'Tempi di consegna, ore' }],
+  ['Replenishment needed', { ru: 'Требуется пополнение', sr: 'Potrebno dopuniti', de: 'Nachschub erforderlich', fr: 'Réapprovisionnement nécessaire', es: 'Se necesita reposición', it: 'Richiede rifornimento' }],
+  ['Menu', { ru: 'Меню', sr: 'Meni', de: 'Menü', fr: 'Menu', es: 'Menú', it: 'Menu' }],
+  ['Close menu', { ru: 'Закрыть меню', sr: 'Zatvori meni', de: 'Menü schließen', fr: 'Fermer le menu', es: 'Cerrar menú', it: 'Chiudi menu' }],
+  ['Expand menu', { ru: 'Развернуть меню', sr: 'Proširi meni', de: 'Menü erweitern', fr: 'Déplier le menu', es: 'Expandir menú', it: 'Espandi menu' }],
+  ['Collapse menu', { ru: 'Свернуть меню', sr: 'Suzi meni', de: 'Menü reduzieren', fr: 'Réduire le menu', es: 'Contraer menú', it: 'Comprimi menu' }],
+  ['Staff Area', { ru: 'Зона сотрудников', sr: 'Zona osoblja', de: 'Mitarbeiterbereich', fr: 'Espace personnel', es: 'Área de personal', it: 'Area personale' }],
+  ['Staff navigation', { ru: 'Навигация зоны сотрудников', sr: 'Navigacija osoblja', de: 'Mitarbeiternavigation', fr: 'Navigation du personnel', es: 'Navegación de personal', it: 'Navigazione personale' }],
+  ['Warehouse', { ru: 'Склад', sr: 'Magacin', de: 'Lager', fr: 'Entrepôt', es: 'Almacén', it: 'Magazzino' }],
+  ['Catalog', { ru: 'Каталог', sr: 'Katalog', de: 'Katalog', fr: 'Catalogue', es: 'Catálogo', it: 'Catalogo' }],
+  ['Operations', { ru: 'Операции', sr: 'Operacije', de: 'Vorgänge', fr: 'Opérations', es: 'Operaciones', it: 'Operazioni' }],
+];
+
+for (const [source, translations] of productionStrings) {
+  mlStrings.set(source, new Map<string, string | undefined>(Object.entries(translations)));
+}
+
 for (const [source, translations] of communicationStrings) {
   mlStrings.set(
     source,

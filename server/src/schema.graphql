@@ -102,6 +102,7 @@ type Chapter {
 type Location {
     id: ID!
     name: String!
+    productionSiteLocationId: ID
     timezone: String!
     currencyCode: String! # ISO 4217: "USD", "GEL", "RUB"
     currencySymbol: String! # "$", "₾", "₽"
@@ -220,6 +221,87 @@ input CreateMovementInput {
     quantity: Float!
     targetLocationId: ID
     label: String
+}
+
+enum ProductionOrderStatus {
+    DRAFT
+    PLANNED
+    IN_PROGRESS
+    COMPLETED
+    CANCELLED
+}
+
+type ProductionOrder {
+    id: ID!
+    orderNumber: String!
+    status: ProductionOrderStatus!
+    productId: ID!
+    product: Product!
+    variantLabel: String!
+    plannedQuantity: Float!
+    actualQuantity: Float
+    locationId: ID!
+    location: Location!
+    destinationLocationId: ID
+    destinationLocation: Location
+    processMapName: String
+    notes: String
+    dueAt: DateTime
+    readyAt: DateTime
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    canManage: Boolean!
+}
+
+input CreateProductionOrderInput {
+    productId: ID!
+    variantLabel: String!
+    plannedQuantity: Float
+    destinationLocationId: ID
+    processMapName: String
+    notes: String
+    dueAt: DateTime
+}
+
+input UpdateProductionOrderInput {
+    status: ProductionOrderStatus
+    actualQuantity: Float
+    plannedQuantity: Float
+    destinationLocationId: ID
+    processMapName: String
+    notes: String
+    dueAt: DateTime
+}
+
+type ReorderPoint {
+    id: ID!
+    locationId: ID!
+    location: Location!
+    productId: ID!
+    product: Product!
+    variantLabel: String!
+    minQuantity: Float!
+    targetQuantity: Float
+    minOrderQuantity: Float
+    leadTimeHours: Int
+    isActive: Boolean!
+    availableQuantity: Float!
+    activeProductionQuantity: Float!
+    needsReplenishment: Boolean!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+}
+
+input UpsertReorderPointInput {
+    id: ID
+    locationId: ID
+    productId: ID!
+    variantLabel: String!
+    minQuantity: Float!
+    targetQuantity: Float
+    minOrderQuantity: Float
+    leadTimeHours: Int
+    isActive: Boolean
 }
 
 input StartConversationInput {
@@ -1077,6 +1159,8 @@ type Query {
     nextBatchPreview(productId: ID!): BatchNumberPreview!
     searchSamples(input: SearchSamplesInput!): [Sample!]!
     movements(fromDate: String, toDate: String): [Movement!]!
+    productionOrders(status: ProductionOrderStatus, fromDate: String, toDate: String): [ProductionOrder!]!
+    reorderPoints(locationId: ID, productId: ID): [ReorderPoint!]!
     costSettings: CostSettings!
     getPublicProductsWithStock(locationId: String): [PublicProduct!]!
     orders(input: SearchOrderInput): [Order!]
@@ -1109,6 +1193,11 @@ type Query {
 
 type Mutation {
     createMovement(input: CreateMovementInput!): Movement!
+    createProductionOrder(input: CreateProductionOrderInput!): ProductionOrder!
+    updateProductionOrder(id: ID!, input: UpdateProductionOrderInput!): ProductionOrder!
+    completeProductionOrder(id: ID!, actualQuantity: Float!): ProductionOrder!
+    upsertReorderPoint(input: UpsertReorderPointInput!): ReorderPoint!
+    deleteReorderPoint(id: ID!): Boolean!
     createUser(input: CreateUserInput!): User!
     setUserLanguage(lang: String!): User!
     login(email: String!, password: String!, lang: String): User!

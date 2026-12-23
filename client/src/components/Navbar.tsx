@@ -16,7 +16,46 @@ interface NavbarProps extends IProtoProps {
   onLanguageChanged: (newLang: string) => void;
 }
 
-interface NavbarState extends IProtoState {}
+interface NavbarState extends IProtoState {
+  sidebarCollapsed: boolean;
+  sidebarOpen: boolean;
+}
+
+interface ToolChapterGroup {
+  id: 'orders' | 'warehouse' | 'catalog' | 'operations';
+  label: string;
+  chapters: string[];
+}
+
+interface ToolChapterConfig {
+  id: string;
+  icon: string;
+  group: ToolChapterGroup['id'];
+}
+
+const TOOL_SIDEBAR_COLLAPSED_KEY = 'dolceforte.staffSidebarCollapsed';
+
+const TOOL_CHAPTER_CONFIG: ToolChapterConfig[] = [
+  { id: 'Orders', icon: '🧾', group: 'orders' },
+  { id: 'Production orders', icon: '🏭', group: 'orders' },
+  { id: 'Reorder points', icon: '📉', group: 'orders' },
+  { id: 'Sales', icon: '💳', group: 'orders' },
+  { id: 'Movements', icon: '🔄', group: 'warehouse' },
+  { id: 'Batches', icon: '🥣', group: 'warehouse' },
+  { id: 'Samples', icon: '🧪', group: 'warehouse' },
+  { id: 'Certificates', icon: '📄', group: 'warehouse' },
+  { id: 'Products', icon: '🍰', group: 'catalog' },
+  { id: 'Material', icon: '🧈', group: 'catalog' },
+  { id: 'Cleaning', icon: '🧼', group: 'operations' },
+  { id: 'Conversations', icon: '💬', group: 'operations' },
+];
+
+const TOOL_CHAPTER_GROUPS: ToolChapterGroup[] = [
+  { id: 'orders', label: 'Orders', chapters: [] },
+  { id: 'warehouse', label: 'Warehouse', chapters: [] },
+  { id: 'catalog', label: 'Catalog', chapters: [] },
+  { id: 'operations', label: 'Operations', chapters: [] },
+];
 
 const LANGUAGE_FLAGS: Record<string, string> = {
   en: '🇬🇧',
@@ -27,6 +66,25 @@ const LANGUAGE_FLAGS: Record<string, string> = {
 class Navbar extends Proto<NavbarProps, NavbarState> {
   static contextType = I18nContext;
   declare context: I18nContextValue | null;
+  state: NavbarState = {
+    sidebarCollapsed:
+      typeof window !== 'undefined'
+        ? window.localStorage.getItem(TOOL_SIDEBAR_COLLAPSED_KEY) === 'true'
+        : false,
+    sidebarOpen: false,
+  };
+
+  componentDidUpdate(_previousProps: NavbarProps, previousState: NavbarState) {
+    if (
+      previousState.sidebarCollapsed !== this.state.sidebarCollapsed &&
+      typeof window !== 'undefined'
+    ) {
+      window.localStorage.setItem(
+        TOOL_SIDEBAR_COLLAPSED_KEY,
+        String(this.state.sidebarCollapsed)
+      );
+    }
+  }
 
   scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
@@ -64,18 +122,6 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
       //Impleme{ id: 'about', label: this.ML('About').toString() },
     ];
 
-    const toolChapters = [
-      'Orders',
-      'Conversations',
-      'Sales',
-      'Batches',
-      'Movements',
-      'Products',
-      'Material',
-      'Cleaning',
-      'Samples',
-      'Certificates',
-    ];
     const navbarClassName = isToolPage ? 'navbar navbar-tool' : 'navbar';
 
     return (
@@ -91,20 +137,21 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
 
         {isToolPage ? (
           <div className="navbar-tool-center" aria-live="polite">
-            <span className="navbar-tool-badge">Staff Area</span>
-            <ul className="navbar-tool-links" aria-label="Tool chapters">
-              {toolChapters.map((chapter) => (
-                <li key={chapter}>
-                  <button
-                    className={`nav-link nav-link-tool-chapter${activeToolChapter === chapter ? ' active' : ''}`}
-                    type="button"
-                    onClick={() => onToolChapterChange(chapter)}
-                  >
-                    {chapter}
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <button
+              className="staff-menu-toggle"
+              type="button"
+              aria-expanded={this.state.sidebarOpen}
+              aria-controls="staff-sidebar"
+              onClick={() =>
+                this.setState({ sidebarOpen: !this.state.sidebarOpen })
+              }
+            >
+              <span aria-hidden="true">☰</span>
+              <span>{this.ML('Menu').toString()}</span>
+            </button>
+            <span className="navbar-tool-badge">
+              {this.ML(activeToolChapter).toString()}
+            </span>
           </div>
         ) : (
           <ul className="navbar-links">
@@ -121,6 +168,97 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               </button>
             )}
           </ul>
+        )}
+
+        {isToolPage && (
+          <>
+            {this.state.sidebarOpen && (
+              <button
+                className="staff-sidebar-backdrop"
+                type="button"
+                aria-label={this.ML('Close menu').toString()}
+                onClick={() => this.setState({ sidebarOpen: false })}
+              />
+            )}
+            <aside
+              id="staff-sidebar"
+              className={`staff-sidebar${this.state.sidebarCollapsed ? ' collapsed' : ''}${this.state.sidebarOpen ? ' open' : ''}`}
+              aria-label={this.ML('Staff navigation').toString()}
+            >
+              <div className="staff-sidebar-header">
+                <span className="staff-sidebar-title">
+                  {this.ML('Staff Area').toString()}
+                </span>
+                <button
+                  className="staff-sidebar-collapse"
+                  type="button"
+                  aria-label={
+                    this.state.sidebarCollapsed
+                      ? this.ML('Expand menu').toString()
+                      : this.ML('Collapse menu').toString()
+                  }
+                  onClick={() =>
+                    this.setState({
+                      sidebarCollapsed: !this.state.sidebarCollapsed,
+                      sidebarOpen: false,
+                    })
+                  }
+                >
+                  <span aria-hidden="true">
+                    {this.state.sidebarCollapsed ? '›' : '‹'}
+                  </span>
+                </button>
+              </div>
+              <nav className="staff-sidebar-content">
+                {TOOL_CHAPTER_GROUPS.map((group) => {
+                  const chapters = TOOL_CHAPTER_CONFIG.filter(
+                    (chapter) => chapter.group === group.id
+                  );
+                  return (
+                    <section className="staff-sidebar-group" key={group.id}>
+                      <h2 className="staff-sidebar-group-title">
+                        {this.ML(group.label).toString()}
+                      </h2>
+                      <ul>
+                        {chapters.map((chapter) => (
+                          <li key={chapter.id}>
+                            <button
+                              className={`staff-sidebar-link${activeToolChapter === chapter.id ? ' active' : ''}`}
+                              type="button"
+                              title={
+                                this.state.sidebarCollapsed
+                                  ? this.ML(chapter.id).toString()
+                                  : undefined
+                              }
+                              aria-current={
+                                activeToolChapter === chapter.id
+                                  ? 'page'
+                                  : undefined
+                              }
+                              onClick={() => {
+                                onToolChapterChange(chapter.id);
+                                this.setState({ sidebarOpen: false });
+                              }}
+                            >
+                              <span
+                                className="staff-sidebar-icon"
+                                aria-hidden="true"
+                              >
+                                {chapter.icon}
+                              </span>
+                              <span className="staff-sidebar-label">
+                                {this.ML(chapter.id).toString()}
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </nav>
+            </aside>
+          </>
         )}
 
         <div className="navbar-right">

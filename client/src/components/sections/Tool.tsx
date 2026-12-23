@@ -9,6 +9,8 @@ import Orders from './StaffOrders';
 import StaffMovements from './StaffMovements';
 import StaffConversations from './StaffConversations';
 import StaffSales from './StaffSales';
+import StaffProductionOrders from './StaffProductionOrders';
+import StaffReorderPoints from './StaffReorderPoints';
 
 interface ToolProps extends IProtoProps {
   activeChapter: string;
@@ -58,6 +60,18 @@ class Tool extends Proto<ToolProps, ToolState> {
           />
         ) : activeChapter === 'Sales' ? (
           <StaffSales
+            user={user}
+            companyInfo={companyInfo}
+            currentLocation={currentLocation}
+          />
+        ) : activeChapter === 'Production orders' ? (
+          <StaffProductionOrders
+            user={user}
+            companyInfo={companyInfo}
+            currentLocation={currentLocation}
+          />
+        ) : activeChapter === 'Reorder points' ? (
+          <StaffReorderPoints
             user={user}
             companyInfo={companyInfo}
             currentLocation={currentLocation}

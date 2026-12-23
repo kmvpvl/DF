@@ -48,11 +48,11 @@ enum BroadcastPushStatus {
 // location 233c58f8cbcd11f1ba2cd256a398ea10
 
 model Location {
-  id                       String              @id @default(cuid())
+  id                       String                 @id @default(cuid())
   name                     String
-  timezone                 String              @default("Europe/Belgrade") // Например: "Europe/Moscow"
-  currencyCode             String              @default("RSD") // ISO 4217: "USD", "EUR", "GEL", "RUB"
-  currencySymbol           String              @default("din") // "$", "€", "₾", "₽"
+  timezone                 String                 @default("Europe/Belgrade") // Например: "Europe/Moscow"
+  currencyCode             String                 @default("RSD") // ISO 4217: "USD", "EUR", "GEL", "RUB"
+  currencySymbol           String                 @default("din") // "$", "€", "₾", "₽"
   city                     String?
   location                 Json?
   deliveryPricePerKm       Float?
@@ -61,7 +61,7 @@ model Location {
   availablePaymentMethods  Json?
   availableShippingMethods Json?
   companyId                String
-  company                  Company             @relation(fields: [companyId], references: [id])
+  company                  Company                @relation(fields: [companyId], references: [id])
   employees                User[]
   userLocationRoles        UserLocationRoles[]
   movements                Movement[]
@@ -71,13 +71,19 @@ model Location {
   conversations            Conversation[]
   broadcastCampaigns       BroadcastCampaign[]
   marketingSubscriptions   LocationSubscription[]
-  createdAt                DateTime            @default(now())
-  updatedAt                DateTime?           @updatedAt
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime?              @updatedAt
+  productionSiteLocationId String?
+  productionSiteLocation   Location?              @relation("LocationProductionSite", fields: [productionSiteLocationId], references: [id], onDelete: SetNull)
+  dependentLocations       Location[]             @relation("LocationProductionSite")
 
   // ...
 
-  locationProductConfigs LocationProductConfig[]
-  blocked                Boolean @default(false)
+  locationProductConfigs         LocationProductConfig[]
+  productionOrdersAtLocation     ProductionOrder[]       @relation("ProductionOrderLocation")
+  productionOrdersForDestination ProductionOrder[]       @relation("ProductionOrderDestination")
+  reorderPoints                  ReorderPoint[]
+  blocked                        Boolean                 @default(false)
 }
 
 model UserLocationRoles {
@@ -129,42 +135,42 @@ model Chapter {
 }
 
 model User {
-  id                String              @id @default(cuid())
-  name              String
-  fullName          String
-  entityType        EntityType          @default(INDIVIDUAL)
-  pib               String?
-  mbr               String?
-  account           String?
-  bank              String?
-  phone             String?
-  email             String              @unique
-  bio               String?
-  pushSubscription  Json?
-  tgId              String?
-  deliveryAddress   String?
-  location          Json?
-  passwordHash      String
-  lang              String?
-  createdAt         DateTime            @default(now())
-  updatedAt         DateTime            @updatedAt
-  blocked           Boolean             @default(false)
-  passwordResetTokenHash String?
-  passwordResetExpiresAt DateTime?
-  cleanActions      CleanAction[]       @relation("PerformerRelation")
-  supervisedActions CleanAction[]       @relation("SupervisorRelation")
-  companies         Company[]
-  locations         Location[]
-  userLocationRoles UserLocationRoles[]
-  userCompanyRoles  UserCompanyRoles[]
-  movements         Movement[]
-  movementGroups    MovementGroup[]
-  customerConversations    Conversation[]            @relation("ConversationCustomer")
-  authoredMessages         Message[]                 @relation("MessageAuthor")
-  conversationParticipants ConversationParticipant[]
-  createdBroadcastCampaigns BroadcastCampaign[]      @relation("BroadcastCreator")
-  broadcastRecipients     BroadcastRecipient[]
-  marketingSubscriptions  LocationSubscription[]
+  id                        String                    @id @default(cuid())
+  name                      String
+  fullName                  String
+  entityType                EntityType                @default(INDIVIDUAL)
+  pib                       String?
+  mbr                       String?
+  account                   String?
+  bank                      String?
+  phone                     String?
+  email                     String                    @unique
+  bio                       String?
+  pushSubscription          Json?
+  tgId                      String?
+  deliveryAddress           String?
+  location                  Json?
+  passwordHash              String
+  lang                      String?
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
+  blocked                   Boolean                   @default(false)
+  passwordResetTokenHash    String?
+  passwordResetExpiresAt    DateTime?
+  cleanActions              CleanAction[]             @relation("PerformerRelation")
+  supervisedActions         CleanAction[]             @relation("SupervisorRelation")
+  companies                 Company[]
+  locations                 Location[]
+  userLocationRoles         UserLocationRoles[]
+  userCompanyRoles          UserCompanyRoles[]
+  movements                 Movement[]
+  movementGroups            MovementGroup[]
+  customerConversations     Conversation[]            @relation("ConversationCustomer")
+  authoredMessages          Message[]                 @relation("MessageAuthor")
+  conversationParticipants  ConversationParticipant[]
+  createdBroadcastCampaigns BroadcastCampaign[]       @relation("BroadcastCreator")
+  broadcastRecipients       BroadcastRecipient[]
+  marketingSubscriptions    LocationSubscription[]
 }
 
 model Equipment {
@@ -272,6 +278,8 @@ model Product {
   comboItems         ComboItem[]             @relation("ComboToParent") // Если этот товар — КОМБО, тут его состав
   includedInCombos   ComboItem[]             @relation("ComboToSource") // В каких комбо участвует этот товар
   conversations      Conversation[]
+  productionOrders   ProductionOrder[]
+  reorderPoints      ReorderPoint[]
 }
 
 model ProductVariant {
@@ -495,22 +503,22 @@ model Order {
 }
 
 model Conversation {
-  id             String             @id @default(cuid())
+  id             String                    @id @default(cuid())
   locationId     String
-  location       Location           @relation(fields: [locationId], references: [id])
+  location       Location                  @relation(fields: [locationId], references: [id])
   customerUserId String
-  customer       User               @relation("ConversationCustomer", fields: [customerUserId], references: [id])
+  customer       User                      @relation("ConversationCustomer", fields: [customerUserId], references: [id])
   orderId        String?
-  order          Order?             @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  order          Order?                    @relation(fields: [orderId], references: [id], onDelete: SetNull)
   productId      String?
-  product        Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  product        Product?                  @relation(fields: [productId], references: [id], onDelete: SetNull)
   subject        String
-  status         ConversationStatus @default(OPEN)
-  lastMessageAt  DateTime           @default(now())
+  status         ConversationStatus        @default(OPEN)
+  lastMessageAt  DateTime                  @default(now())
   messages       Message[]
   participants   ConversationParticipant[]
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
 
   @@index([locationId, status, lastMessageAt])
   @@index([customerUserId, lastMessageAt])
@@ -519,15 +527,15 @@ model Conversation {
 }
 
 model ConversationParticipant {
-  id             String                       @id @default(cuid())
+  id             String                      @id @default(cuid())
   conversationId String
-  conversation   Conversation                 @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation   Conversation                @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   userId         String
-  user           User                         @relation(fields: [userId], references: [id])
+  user           User                        @relation(fields: [userId], references: [id])
   role           ConversationParticipantRole
   lastReadAt     DateTime?
-  createdAt      DateTime                     @default(now())
-  updatedAt      DateTime                     @updatedAt
+  createdAt      DateTime                    @default(now())
+  updatedAt      DateTime                    @updatedAt
 
   @@unique([conversationId, userId])
   @@index([userId, lastReadAt])
@@ -547,49 +555,49 @@ model Message {
 }
 
 model LocationSubscription {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   locationId     String
-  location       Location @relation(fields: [locationId], references: [id])
+  location       Location  @relation(fields: [locationId], references: [id])
   userId         String
-  user           User     @relation(fields: [userId], references: [id])
-  marketingOptIn Boolean  @default(false)
+  user           User      @relation(fields: [userId], references: [id])
+  marketingOptIn Boolean   @default(false)
   consentedAt    DateTime?
   revokedAt      DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@unique([userId, locationId])
   @@index([locationId, marketingOptIn])
 }
 
 model BroadcastCampaign {
-  id          String          @id @default(cuid())
+  id          String               @id @default(cuid())
   locationId  String
-  location    Location        @relation(fields: [locationId], references: [id])
+  location    Location             @relation(fields: [locationId], references: [id])
   createdById String
-  createdBy   User            @relation("BroadcastCreator", fields: [createdById], references: [id])
+  createdBy   User                 @relation("BroadcastCreator", fields: [createdById], references: [id])
   title       String
-  body        String          @db.Text
-  status      BroadcastStatus @default(DRAFT)
+  body        String               @db.Text
+  status      BroadcastStatus      @default(DRAFT)
   recipients  BroadcastRecipient[]
   sentAt      DateTime?
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
 
   @@index([locationId, status, createdAt])
   @@index([createdById])
 }
 
 model BroadcastRecipient {
-  id          String             @id @default(cuid())
+  id          String              @id @default(cuid())
   campaignId  String
-  campaign    BroadcastCampaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  campaign    BroadcastCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   userId      String
-  user        User               @relation(fields: [userId], references: [id])
-  deliveredAt DateTime           @default(now())
+  user        User                @relation(fields: [userId], references: [id])
+  deliveredAt DateTime            @default(now())
   readAt      DateTime?
   pushStatus  BroadcastPushStatus @default(NOT_SENT)
-  createdAt   DateTime           @default(now())
+  createdAt   DateTime            @default(now())
 
   @@unique([campaignId, userId])
   @@index([userId, createdAt])
@@ -700,6 +708,60 @@ model MovementGroup {
   user      User       @relation(fields: [userId], references: [id])
 
   @@map("MovementGroup")
+}
+
+enum ProductionOrderStatus {
+  DRAFT
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model ProductionOrder {
+  id                    String                @id @default(cuid())
+  orderNumber           String                @unique
+  status                ProductionOrderStatus @default(PLANNED)
+  productId             String
+  product               Product               @relation(fields: [productId], references: [id])
+  variantLabel          String
+  plannedQuantity       Float
+  actualQuantity        Float?
+  locationId            String
+  location              Location              @relation("ProductionOrderLocation", fields: [locationId], references: [id])
+  destinationLocationId String?
+  destinationLocation   Location?             @relation("ProductionOrderDestination", fields: [destinationLocationId], references: [id])
+  processMapName        String?
+  notes                 String?
+  dueAt                 DateTime?
+  readyAt               DateTime?
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+
+  @@index([locationId])
+  @@index([destinationLocationId])
+  @@index([status])
+  @@index([dueAt])
+}
+
+model ReorderPoint {
+  id               String   @id @default(cuid())
+  locationId       String
+  location         Location @relation(fields: [locationId], references: [id])
+  productId        String
+  product          Product  @relation(fields: [productId], references: [id])
+  variantLabel     String
+  minQuantity      Float
+  targetQuantity   Float?
+  minOrderQuantity Float?
+  leadTimeHours    Int?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([locationId, productId, variantLabel])
+  @@index([productId])
+  @@index([isActive])
 }
 
 view StockFreeBalance {
