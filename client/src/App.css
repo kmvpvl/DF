@@ -32,7 +32,7 @@ main {
   border-bottom-color: rgba(255, 255, 255, 0.16);
 }
 .staff-main {
-  padding-left: 232px;
+  padding-left: 12rem;
   transition: padding-left 0.2s ease;
 }
 .staff-menu-toggle {
@@ -57,7 +57,7 @@ main {
   top: 64px;
   left: 0;
   bottom: 0;
-  width: 232px;
+  width: 12rem;
   display: flex;
   flex-direction: column;
   background: #252b35;
@@ -204,6 +204,19 @@ main {
   letter-spacing: 0.08em;
   line-height: 1;
 }
+
+.location-status {
+  margin-left: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.location-status.open {
+  color: #38b86b;
+}
+.location-status.closed {
+  color: #d84a3a;
+}
 .navbar-links{
   display: flex;
   list-style: none;
@@ -274,6 +287,59 @@ main {
   background: rgba(255, 255, 255, 0.14);
   border-bottom: 2px solid #ffa869;
   border-radius: 6px 6px 0 0;
+}
+.staff-location-control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.staff-location-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.staff-location-status.open {
+  color: #86dfa6;
+}
+.staff-location-status.closed {
+  color: #ff9a8f;
+}
+.staff-location-pause,
+.staff-location-resume {
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+.staff-pause-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.55rem);
+  z-index: 30;
+  display: grid;
+  gap: 0.45rem;
+  min-width: 220px;
+  padding: 0.65rem;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.staff-pause-menu select,
+.staff-pause-menu input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem;
+}
+.staff-pause-menu button {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  padding: 0.4rem;
+  cursor: pointer;
 }
 .navbar-tool-badge {
   border-radius: 999px;
@@ -2566,7 +2632,47 @@ textarea.form-input {
   }
   .navbar-right {
     gap: 0.2rem;
-    align-items: baseline;
+    align-items: center;
+    min-width: 0;
+  }
+  .location-btn {
+    max-width: 34px;
+    padding: 0.25rem 0.3rem;
+  }
+  .location-btn-name {
+    display: none;
+  }
+  .nav-user-button {
+    max-width: 84px;
+    min-width: 0;
+  }
+  .nav-user {
+    display: block;
+    max-width: 84px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .staff-menu-toggle {
+    min-width: 34px;
+    justify-content: center;
+  }
+  .staff-menu-toggle span:last-child {
+    display: none;
+  }
+  .staff-location-status {
+    display: none;
+  }
+  .staff-location-pause,
+  .staff-location-resume {
+    max-width: 74px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.68rem;
+  }
+  .staff-pause-menu {
+    right: auto;
+    left: 0;
   }
   .navbar-tool .nav-home-btn {
     display: none;
@@ -2574,7 +2680,7 @@ textarea.form-input {
   .navbar-tool .nav-user {
     font-size: 0.8rem;
     white-space: nowrap;
-    max-width: 120px;
+    max-width: 84px;
     overflow: hidden;
     text-overflow: ellipsis;
   }

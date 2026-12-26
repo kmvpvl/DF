@@ -102,4 +102,30 @@ export class CompanyService {
         });
         return await this.info(ctx);
     }
+
+    static async pauseLocation(ctx: GraphQLContext, pausedUntil: Date | null) {
+        authorize(ctx, Role.MANAGER);
+        if (!ctx.locationId) throw new Error('Location context is required');
+        return prisma.location.update({
+            where: { id: ctx.locationId },
+            data: {
+                isManuallyPaused: true,
+                pausedUntil: pausedUntil && pausedUntil.getTime() > Date.now()
+                    ? pausedUntil
+                    : null,
+            },
+        });
+    }
+
+    static async resumeLocation(ctx: GraphQLContext) {
+        authorize(ctx, Role.MANAGER);
+        if (!ctx.locationId) throw new Error('Location context is required');
+        return prisma.location.update({
+            where: { id: ctx.locationId },
+            data: {
+                isManuallyPaused: false,
+                pausedUntil: null,
+            },
+        });
+    }
 }

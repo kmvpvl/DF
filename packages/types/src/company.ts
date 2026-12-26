@@ -1,9 +1,30 @@
+export type LocationWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface LocationOpeningDay {
+    isOpen: boolean;
+    openTime: string;
+    closeTime: string;
+}
+
+export type LocationOpeningHours = Partial<Record<LocationWeekday, LocationOpeningDay>>;
+
+export interface LocationStatus {
+    isOpen: boolean;
+    opensAt: Date | null;
+    closesAt: Date | null;
+}
+
 export interface ILocation {
     id: string;
     name: string;
     timezone: string;
     currencyCode: string;
     currencySymbol: string;
+    openingHours?: LocationOpeningHours | null;
+    isManuallyPaused?: boolean;
+    pausedUntil?: string | Date | null;
+    openingBufferMinutes?: number;
+    closingCutoffMinutes?: number;
     availablePaymentMethods?: string[];
     availableShippingMethods?: string[];
     deliveryPricePerKm?: number;

@@ -13,6 +13,7 @@ import {
 } from '@df/types/order';
 import { IPushMessage } from '@df/types/pushes';
 import { IProductVariant } from '@df/types/product';
+import { normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -116,7 +117,10 @@ export class OrderService {
                 products: true,
             },
         });
-        const calcData = await Promise.all([stocks, userDraft]);
+        const location = ctx.locationId
+            ? prisma.location.findUnique({ where: { id: ctx.locationId } })
+            : Promise.resolve(null);
+        const calcData = await Promise.all([stocks, userDraft, location]);
         let plannedReadyAt: Date | null = null;
         for (const product of order.products) {
             const stock = calcData[0].find((el) => el.id === product.productId);
@@ -154,6 +158,19 @@ export class OrderService {
                     }
                 }
             }
+        }
+        if (!plannedReadyAt) {
+            plannedReadyAt = new Date();
+        }
+        if (calcData[2]) {
+            plannedReadyAt = normalizeLocationDeliveryTime(
+                {
+                    ...calcData[2],
+                    openingHours: (calcData[2].openingHours as LocationSchedule['openingHours']) ?? null,
+                    pausedUntil: calcData[2].pausedUntil,
+                },
+                plannedReadyAt
+            );
         }
         return {
             ...order,

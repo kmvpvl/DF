@@ -108,6 +108,11 @@ type Location {
     currencySymbol: String! # "$", "₾", "₽"
     city: String
     location: JSON
+    openingHours: JSON
+    isManuallyPaused: Boolean!
+    pausedUntil: DateTime
+    openingBufferMinutes: Int!
+    closingCutoffMinutes: Int!
     deliveryPricePerKm: Float
     deliveryDispatchFee: Float
     deliveryMeetingFee: Float
@@ -1273,4 +1278,6 @@ type Mutation {
     publishProduct(productId: ID!): Product!
     blockLocation: Company!
     unblockLocation: Company!
+    pauseLocation(pausedUntil: DateTime): Location!
+    resumeLocation: Location!
 }

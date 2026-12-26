@@ -25,7 +25,7 @@ import {
   IOrderProduct,
   OrderStatus,
 } from './components/sections/Orders.tsx';
-import { ICompany } from '@df/types/company';
+import { ICompany, ILocation } from '@df/types/company';
 import { PublicProductData } from '@df/types/product';
 import { IChapter } from '@df/types/chapter';
 import { MLSTRING_FIELDS } from './types/gql';
@@ -122,6 +122,11 @@ query {
       timezone
       currencyCode
       currencySymbol
+      openingHours
+      isManuallyPaused
+      pausedUntil
+      openingBufferMinutes
+      closingCutoffMinutes
       availablePaymentMethods
       availableShippingMethods
       createdAt
@@ -360,6 +365,25 @@ class App extends Proto<AppProps, AppState> {
 
   private openLocationPicker = () => {
     this.setState({ locationPickerOpen: true });
+  };
+
+  private pauseLocation = async (pausedUntil: Date | null) => {
+    await this.gql<{ pauseLocation: ILocation }>(
+      `mutation PauseLocation($pausedUntil: DateTime) {
+        pauseLocation(pausedUntil: $pausedUntil) { id isManuallyPaused pausedUntil }
+      }`,
+      { pausedUntil: pausedUntil?.toISOString() ?? null }
+    );
+    await this.fetchCompanyInfo();
+  };
+
+  private resumeLocation = async () => {
+    await this.gql<{ resumeLocation: ILocation }>(
+      `mutation ResumeLocation {
+        resumeLocation { id isManuallyPaused pausedUntil }
+      }`
+    );
+    await this.fetchCompanyInfo();
   };
 
   private selectLocation = (locationId: string) => {
@@ -1200,6 +1224,8 @@ class App extends Proto<AppProps, AppState> {
           activeToolChapter={activeToolChapter}
           onToolChapterChange={this.handleToolChapterChange}
           onLocationClick={this.openLocationPicker}
+          onPauseLocation={this.pauseLocation}
+          onResumeLocation={this.resumeLocation}
           onLanguageChanged={(lang) =>
             this.gql(
               `mutation setUserLanguage($lang: String!){

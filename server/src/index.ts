@@ -1473,8 +1473,17 @@ const resolvers = {
             };
         },
         blockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx),
-
         unblockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx, false),
+        pauseLocation: async (
+            _: unknown,
+            { pausedUntil }: { pausedUntil?: string | null },
+            ctx: GraphQLContext
+        ) => CompanyService.pauseLocation(
+            ctx,
+            pausedUntil ? new Date(pausedUntil) : null
+        ),
+        resumeLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CompanyService.resumeLocation(ctx),
 
     },
     ProductionOrder: {
