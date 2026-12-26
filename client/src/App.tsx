@@ -1211,7 +1211,7 @@ class App extends Proto<AppProps, AppState> {
             )
           }
         />
-        <main>
+        <main className={isToolPage ? 'staff-main' : undefined}>
           {isToolPage ? (
             canAccessTool ? (
               <Tool

@@ -1,5 +1,7 @@
 import { type ChangeEvent } from 'react';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
+import { MLSTRING_FIELDS } from '../../types/gql';
+import { IMLString } from '@df/types/mlstring';
 
 const REST_API_URL = `${import.meta.env.VITE_API_BASE_URL}`;
 
@@ -21,7 +23,7 @@ const CERTIFICATE_FIELDS = `
     processDeviations
     product {
       id
-      name
+      name ${MLSTRING_FIELDS} 
     }
     storageCondition {
       id
@@ -49,12 +51,12 @@ const INITIAL_QUERY = `
       createdAt
       product {
         id
-        name
+        name ${MLSTRING_FIELDS}
       }
     }
     products {
       id
-      name
+      name ${MLSTRING_FIELDS} 
     }
     certificates {
       ${CERTIFICATE_FIELDS}
@@ -91,7 +93,7 @@ const UPDATE_CERTIFICATE_MUTATION = `
 
 interface ProductOption {
   id: string;
-  name: string;
+  name: IMLString;
 }
 
 interface CertificateBatchOption {
@@ -486,7 +488,7 @@ class Certificates extends Proto<IProtoProps, CertificatesState> {
                   <option value="">-- Select Batch --</option>
                   {availableBatches.map((batch) => (
                     <option key={batch.id} value={batch.id}>
-                      {batch.numberStr} - {batch.product.name} (
+                      {batch.numberStr} - {this.toString(batch.product.name)} (
                       {this.toLocalDate(batch.createdAt)})
                     </option>
                   ))}
@@ -566,7 +568,7 @@ class Certificates extends Proto<IProtoProps, CertificatesState> {
                   <option value="">All products</option>
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
-                      {product.name}
+                      {this.toString(product.name)}
                     </option>
                   ))}
                 </select>
@@ -656,7 +658,7 @@ class Certificates extends Proto<IProtoProps, CertificatesState> {
                   <tr key={certificate.id}>
                     <td>{certificate.numberStr}</td>
                     <td>{this.toLocalDate(certificate.createdAt)}</td>
-                    <td>{certificate.batch.product.name}</td>
+                    <td>{this.toString(certificate.batch.product.name)}</td>
                     <td>{certificate.batch.numberStr}</td>
                     <td>{certificate.batch.storageCondition.name}</td>
                     <td className="certificate-actions-cell">
