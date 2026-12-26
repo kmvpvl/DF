@@ -6,11 +6,11 @@ import type { IReorderPoint, IProductionProduct } from '@df/types/production';
 const QUERY = `
   query($locationId: ID) {
     reorderPoints(locationId: $locationId) {
-      id locationId location { id name } productId product { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} } }
+      id locationId location { id name } productId product { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} weight weightUnit } }
       variantLabel minQuantity targetQuantity minOrderQuantity leadTimeHours isActive
       availableQuantity activeProductionQuantity needsReplenishment createdAt updatedAt
     }
-    products { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} } }
+    products { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} weight weightUnit } }
   }
 `;
 
@@ -143,10 +143,10 @@ export default class StaffReorderPoints extends Proto<IProtoProps, State> {
 
         <form className="movement-create-form" onSubmit={this.save}>
           <label><span>{this.ML('Product')}</span><select value={this.state.productId} onChange={(event) => this.setState({ productId: event.target.value, variantLabel: '' })}>
-            <option value="">-</option>{this.state.products.map((product) => <option key={product.id} value={product.id}>{this.toString(product.name)}</option>)}
+            <option value="">-</option>{this.state.products.sort((a, b)=>this.toString(a.name).localeCompare(this.toString(b.name))).map((product) => <option key={product.id} value={product.id}>{this.toString(product.name)}</option>)}
           </select></label>
           <label><span>{this.ML('Variant')}</span><select value={this.state.variantLabel} onChange={(event) => this.setState({ variantLabel: event.target.value })}>
-            <option value="">-</option>{selectedProduct?.variants.map((variant) => <option key={variant.id} value={this.toString(variant.label)}>{this.toString(variant.label)}</option>)}
+            <option value="">-</option>{selectedProduct?.variants.map((variant) => <option key={typeof variant.label === "string"?variant.label:variant.label.default} value={typeof variant.label === "string"?variant.label:variant.label.default}>{this.toString(variant.label)} {`${variant.weight}${variant.weightUnit}`}</option>)}
           </select></label>
           <label><span>{this.ML('Minimum quantity')}</span><input type="number" min="0" step="0.001" value={this.state.minQuantity} onChange={(event: ChangeEvent<HTMLInputElement>) => this.setState({ minQuantity: event.target.value })} /></label>
           <label><span>{this.ML('Target quantity')}</span><input type="number" min="0" step="0.001" value={this.state.targetQuantity} onChange={(event) => this.setState({ targetQuantity: event.target.value })} /></label>

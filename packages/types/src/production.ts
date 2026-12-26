@@ -21,6 +21,8 @@ export interface IProductionOrderProduct {
 export interface IProductionProductVariant {
     id: string;
     label: IMLString;
+    weight: number;
+    weightUnit: string;
 }
 
 export interface IProductionProduct {

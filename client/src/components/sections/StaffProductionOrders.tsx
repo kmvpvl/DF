@@ -12,9 +12,9 @@ const QUERY = `
       id orderNumber status productId variantLabel plannedQuantity actualQuantity
       locationId location { id name } destinationLocationId destinationLocation { id name }
       processMapName notes dueAt readyAt createdAt updatedAt canManage
-      product { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} } }
+      product { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS}  weight weightUnit } }
     }
-    products { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS} } }
+    products { id name ${MLSTRING_FIELDS} variants { id label ${MLSTRING_FIELDS}  weight weightUnit} }
   }
 `;
 
@@ -53,6 +53,7 @@ interface State extends IProtoState {
   processMapName: string;
   notes: string;
   dueAt: string;
+  plannedQuantity: string;
   actualQuantity: Record<string, string>;
 }
 
@@ -80,6 +81,7 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
     processMapName: '',
     notes: '',
     dueAt: '',
+    plannedQuantity: '',
     actualQuantity: {},
   };
 
@@ -107,12 +109,24 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
       this.setState({ error: this.ML('Choose a product and variant.') });
       return;
     }
+    const plannedQuantity =
+      this.state.plannedQuantity === ''
+        ? null
+        : Number(this.state.plannedQuantity);
+    if (
+      plannedQuantity !== null &&
+      (!Number.isFinite(plannedQuantity) || plannedQuantity < 0)
+    ) {
+      this.setState({ error: this.ML('Enter a valid planned quantity.') });
+      return;
+    }
     this.setState({ saving: true, error: null, notice: null });
     try {
       await this.gql(CREATE, {
         input: {
           productId: this.state.productId,
           variantLabel: this.state.variantLabel,
+          plannedQuantity,
           destinationLocationId: this.state.destinationLocationId || null,
           processMapName: this.state.processMapName || null,
           notes: this.state.notes || null,
@@ -127,6 +141,7 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
         processMapName: '',
         notes: '',
         dueAt: '',
+        plannedQuantity: '',
         notice: this.ML('Production order created.'),
       });
       await this.load();
@@ -186,14 +201,27 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
         {this.state.adding && (
           <form className="movement-create-form" onSubmit={this.create}>
             <label><span>{this.ML('Product')}</span><select value={this.state.productId} onChange={(event) => this.setState({ productId: event.target.value, variantLabel: '' })}>
-              <option value="">-</option>{this.state.products.map((product) => <option key={product.id} value={product.id}>{this.toString(product.name)}</option>)}
+              <option value="">-</option>{this.state.products.sort((a, b)=>this.toString(a.name).localeCompare(this.toString(b.name))).map((product) => <option key={product.id} value={product.id}>{this.toString(product.name)}</option>)}
             </select></label>
             <label><span>{this.ML('Variant')}</span><select value={this.state.variantLabel} onChange={(event) => this.setState({ variantLabel: event.target.value })}>
-              <option value="">-</option>{selectedProduct?.variants.map((variant) => <option key={variant.id} value={this.toString(variant.label)}>{this.toString(variant.label)}</option>)}
+              <option value="">-</option>{selectedProduct?.variants.map((variant) => <option key={typeof variant.label === "string"?variant.label:variant.label.default} value={typeof variant.label === "string"?variant.label:variant.label.default}>{this.toString(variant.label)} {`${variant.weight}${variant.weightUnit}`}</option>)}
             </select></label>
             <label><span>{this.ML('Destination location')}</span><select value={this.state.destinationLocationId} onChange={(event) => this.setState({ destinationLocationId: event.target.value })}>
               {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
             </select></label>
+            <label>
+              <span>{this.ML('Planned quantity')}</span>
+              <input
+                type="number"
+                min="0"
+                step="0.001"
+                value={this.state.plannedQuantity}
+                placeholder={this.ML('Automatic')}
+                onChange={(event) =>
+                  this.setState({ plannedQuantity: event.target.value })
+                }
+              />
+            </label>
             <label><span>{this.ML('Process map')}</span><input value={this.state.processMapName} onChange={(event) => this.setState({ processMapName: event.target.value })} /></label>
             <label><span>{this.ML('Due at')}</span><input type="datetime-local" value={this.state.dueAt} onChange={(event) => this.setState({ dueAt: event.target.value })} /></label>
             <label><span>{this.ML('Notes')}</span><input value={this.state.notes} onChange={(event) => this.setState({ notes: event.target.value })} /></label>

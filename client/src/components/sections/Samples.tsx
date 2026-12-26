@@ -1,5 +1,7 @@
 import { type ChangeEvent } from 'react';
 import Proto, { IProtoProps, IProtoState } from '../../proto';
+import { MLSTRING_FIELDS } from '../../types/gql';
+import { IMLString } from '@df/types/mlstring';
 
 const SAMPLE_FIELDS = `
   id
@@ -15,7 +17,7 @@ const SAMPLE_FIELDS = `
     numberStr
     product {
       id
-      name
+      name ${MLSTRING_FIELDS} 
     }
   }
 `;
@@ -50,7 +52,7 @@ interface SampleData {
     numberStr: string;
     product: {
       id: string;
-      name: string;
+      name: IMLString;
     };
   };
 }
@@ -388,7 +390,7 @@ class Samples extends Proto<IProtoProps, SamplesState> {
                     <tr key={sample.id}>
                       <td>{sample.numberStr}</td>
                       <td>{sample.batch.numberStr}</td>
-                      <td>{sample.batch.product.name}</td>
+                      <td>{this.toString(sample.batch.product.name)}</td>
                       <td>{sample.result || '-'}</td>
                       <td>
                         {sample.note
