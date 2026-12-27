@@ -50,6 +50,8 @@ export interface IConversationOrder {
   id: string;
   number?: string;
   status?: string;
+  createdAt?: string;
+  totalPrice?: number;
 }
 
 export interface IConversationProduct {

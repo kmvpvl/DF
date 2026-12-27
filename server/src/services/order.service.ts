@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { MovementType, Order, OrderStatus, Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { GraphQLContext } from '../index.js';
-import { authorize } from '../utils/auth.js';
+import { authorize, STAFF_ROLES } from '../utils/auth.js';
 import { getYearRange } from '../utils/common.js';
 import { ProductService } from './product.service.js';
 import { PushService } from './push.service.js';
@@ -694,14 +694,24 @@ export class OrderService {
     }
 
     static async getLocationOrders(ctx: GraphQLContext) {
-        await authorize(ctx, [Role.MANAGER, Role.SUPERVISOR, Role.EMPLOYEE]);
+        await authorize(ctx);
         const locationId = ctx.locationId;
         if (!locationId) {
             throw new Error('Location context is required to view orders');
         }
 
+        let isStaff = false;
+        try {
+            await authorize(ctx, STAFF_ROLES);
+            isStaff = true;
+        } catch {
+            isStaff = false;
+        }
+
         const orders = await prisma.order.findMany({
-            where: { locationId },
+            where: isStaff
+                ? { locationId }
+                : { locationId, customerUserId: ctx.userId ?? undefined },
             include: {
                 products: {
                     include: {

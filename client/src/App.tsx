@@ -1192,6 +1192,7 @@ class App extends Proto<AppProps, AppState> {
           onHome={this.handleOpenHomePage}
           onLoginRequired={this.handleOpenLogin}
           onCloseAuth={this.handleCloseAuth}
+          onLocationClick={this.openLocationPicker}
         />
         {authOpen && (
           <AuthModal

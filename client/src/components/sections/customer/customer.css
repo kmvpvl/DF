@@ -33,6 +33,27 @@
   cursor: auto;
 }
 
+.customer-location-button {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 180px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.customer-location-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .customer-toolbar > span:last-child {
   margin-left: auto;
   color: var(--text-light);
@@ -211,6 +232,68 @@
   margin: 0 auto;
 }
 
+.customer-orders-section {
+  width: min(100%, 960px);
+  margin: 0 auto;
+}
+
+.customer-orders-section h1 {
+  margin: 0 0 1rem;
+  color: var(--dark);
+}
+
+.customer-orders-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customer-order-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.customer-order-card-main {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.customer-order-card-main > span {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.customer-order-card-date {
+  color: var(--text-light);
+  font-size: 0.86rem;
+}
+
+.customer-order-card-total {
+  white-space: nowrap;
+}
+
+.customer-order-conversation-button {
+  min-height: 38px;
+  white-space: nowrap;
+}
+
 .customer-conversations h1 {
   margin: 0 0 1rem;
   color: var(--dark);
@@ -281,11 +364,33 @@
     padding: 0.75rem;
   }
 
+  .customer-location-button {
+    max-width: 34px;
+    justify-content: center;
+    padding: 0.45rem;
+  }
+
+  .customer-location-name {
+    display: none;
+  }
+
   .customer-order-popup-container {
     gap: 1rem;
   }
 
   .basket-item-main {
     align-items: flex-start;
+  }
+
+  .customer-order-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .customer-order-card-main {
+    grid-column: 1 / -1;
+  }
+
+  .customer-order-conversation-button {
+    width: 100%;
   }
 }

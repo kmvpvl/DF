@@ -130,9 +130,10 @@ export default class Proto<
       'df-company-id': '088e3a63cbcd11f1ba2cd256a398ea10',
     };
     const locationId =
-      typeof window === 'undefined'
+      typeof window === 'undefined' ||
+      typeof window.localStorage === 'undefined'
         ? null
-        : localStorage.getItem(LOCATION_STORAGE_KEY);
+        : window.localStorage.getItem(LOCATION_STORAGE_KEY);
     if (locationId) {
       headers['df-location-id'] = locationId;
     }

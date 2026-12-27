@@ -30,6 +30,17 @@ describe('Customer order deep link', () => {
     mockFetch.mockResolvedValue({
       json: async () => ({
         data: {
+          orders: [
+            {
+              id: 'order-123',
+              number: '26-1',
+              numberInt: 1,
+              status: 'CONFIRMED',
+              createdAt: '2026-11-18T12:00:00.000Z',
+              totalPrice: 1200,
+              locationId: 'location-1',
+            },
+          ],
           order: {
             id: 'order-123',
             number: '26-1',
@@ -79,10 +90,13 @@ describe('Customer order deep link', () => {
     expect(screen.getByText('Order #26-1')).toBeVisible();
     expect(screen.getByText('2', { selector: 'strong' })).toBeVisible();
     expect(screen.getByText('Knez Mihailova 1, Belgrade')).toBeVisible();
-    expect(mockFetch).toHaveBeenCalledOnce();
+    expect(mockFetch.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(
-      JSON.parse(String(mockFetch.mock.calls[0][1].body)).variables.orderId
-    ).toBe('order-123');
+      mockFetch.mock.calls.some((call) => {
+        const request = JSON.parse(String(call[1].body));
+        return request.variables?.orderId === 'order-123';
+      })
+    ).toBe(true);
 
     await act(async () => {
       fireEvent.click(
@@ -91,6 +105,53 @@ describe('Customer order deep link', () => {
     });
     expect(window.location.pathname).toBe('/customer/Orders');
     expect(screen.queryByText('Tiramisu')).not.toBeInTheDocument();
+    expect(await screen.findByText('Previous orders')).toBeVisible();
+    expect(await screen.findByText(/26-1/)).toBeVisible();
+  });
+
+  it('lists previous orders and starts a new order conversation', async () => {
+    window.history.replaceState({}, '', '/customer/Orders');
+    mockFetch.mockResolvedValue({
+      json: async () => ({
+        data: {
+          orders: [
+            {
+              id: 'order-123',
+              number: '26-1',
+              status: 'CONFIRMED',
+              createdAt: '2026-11-18T12:00:00.000Z',
+              updatedAt: '2026-11-18T12:00:00.000Z',
+              locationId: 'location-1',
+              totalPrice: 1200,
+            },
+          ],
+        },
+      }),
+    });
+
+    render(
+      <Customer
+        user={{
+          id: 'user-1',
+          name: 'Customer',
+          fullName: 'Customer One',
+          entityType: 'INDIVIDUAL',
+          email: 'customer@example.com',
+        }}
+        chapter="Orders"
+        onLoginRequired={vi.fn()}
+        onCloseAuth={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('Previous orders')).toBeVisible();
+    expect(screen.getByText(/26-1/)).toBeVisible();
+    expect(screen.getByText('CONFIRMED')).toBeVisible();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Start conversation' })
+    );
+    expect(await screen.findByDisplayValue('Question about order #26-1')).toBeVisible();
   });
 
   it('lists customer conversations and opens the selected conversation', async () => {

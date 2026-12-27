@@ -4,6 +4,7 @@ import { SLIM_PRODUCT_FIELDS } from '../Products';
 import { IOrder } from '../Orders';
 import type { IConversation } from '@df/types/communication';
 import Conversation from '../Conversation';
+import type { IMLString } from '@df/types/mlstring';
 
 const CUSTOMER_CHAPTERS = ['Orders', 'Conversations'];
 const ORDER_QUERY_BY_ID = `
@@ -48,6 +49,48 @@ const ORDER_QUERY_BY_ID = `
   }
 `;
 
+const CUSTOMER_ORDER_TEXT: Record<string, IMLString> = {
+  previousOrders: {
+    default: 'Previous orders',
+    ts: { ru: 'Предыдущие заказы', sr: 'Prethodne porudžbine', en: 'Previous orders' },
+  },
+  noOrders: {
+    default: 'You have no previous orders yet.',
+    ts: { ru: 'У вас пока нет предыдущих заказов.', sr: 'Još nemate prethodne porudžbine.', en: 'You have no previous orders yet.' },
+  },
+  startConversation: {
+    default: 'Start conversation',
+    ts: { ru: 'Начать переписку', sr: 'Započni razgovor', en: 'Start conversation' },
+  },
+  subject: {
+    default: 'Question about order',
+    ts: { ru: 'Вопрос по заказу', sr: 'Pitanje o porudžbini', en: 'Question about order' },
+  },
+  orderDate: {
+    default: 'Order date',
+    ts: { ru: 'Дата заказа', sr: 'Datum porudžbine', en: 'Order date' },
+  },
+  changeLocation: {
+    default: 'Change location',
+    ts: { ru: 'Выбрать локацию', sr: 'Izaberi lokaciju', en: 'Change location' },
+  },
+};
+
+const CUSTOMER_ORDERS_QUERY = `
+  query MyOrders {
+    orders {
+      id
+      number
+      numberInt
+      status
+      totalPrice
+      createdAt
+      updatedAt
+      locationId
+    }
+  }
+`;
+
 const CUSTOMER_CONVERSATIONS_QUERY = `
   query MyConversations {
     conversations {
@@ -60,7 +103,7 @@ const CUSTOMER_CONVERSATIONS_QUERY = `
       createdAt
       updatedAt
       location { id name }
-      order { id number }
+      order { id number status createdAt totalPrice }
       product { id name { default ts } }
       messages(first: 1) {
         id
@@ -79,6 +122,7 @@ export interface ICustomerProps extends IProtoProps {
   onLoginRequired: () => void;
   onCloseAuth: () => void;
   onHome: () => void;
+  onLocationClick?: () => void;
 }
 
 export interface ICustomerState extends IProtoState {
@@ -90,11 +134,16 @@ export interface ICustomerState extends IProtoState {
   conversations: IConversation[];
   isConversationsLoading: boolean;
   conversationsError: string;
+  orders: IOrder[];
+  isOrdersLoading: boolean;
+  ordersError: string;
+  newOrderConversation: { id: string; number?: string } | null;
 }
 
 export default class Customer extends Proto<ICustomerProps, ICustomerState> {
   private orderRequestId = 0;
   private conversationsRequestId = 0;
+  private ordersRequestId = 0;
 
   state: Readonly<ICustomerState> = {
     chapter: this.getChapterFromProps(),
@@ -105,6 +154,10 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
     conversations: [],
     isConversationsLoading: false,
     conversationsError: '',
+    orders: [],
+    isOrdersLoading: false,
+    ordersError: '',
+    newOrderConversation: null,
   };
 
   componentDidMount() {
@@ -117,6 +170,8 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
 
   componentDidUpdate(prevProps: Readonly<ICustomerProps>) {
     const userChanged = prevProps.user?.id !== this.props.user?.id;
+    const locationChanged =
+      prevProps.currentLocation !== this.props.currentLocation;
     const routeChanged =
       prevProps.chapter !== this.props.chapter ||
       prevProps.objectId !== this.props.objectId;
@@ -136,12 +191,17 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
         conversations: [],
         isConversationsLoading: false,
         conversationsError: '',
+        orders: [],
+        isOrdersLoading: false,
+        ordersError: '',
       });
     }
 
     if (userChanged && !this.props.user) {
       this.orderRequestId += 1;
       this.conversationsRequestId += 1;
+      this.ordersRequestId += 1;
+      this.ordersRequestId += 1;
       this.setState({
         order: null,
         isOrderLoading: false,
@@ -149,11 +209,14 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
         conversations: [],
         isConversationsLoading: false,
         conversationsError: '',
+        orders: [],
+        isOrdersLoading: false,
+        ordersError: '',
       });
       return;
     }
 
-    if (userChanged || routeChanged) {
+    if (userChanged || routeChanged || locationChanged) {
       this.loadDataForCurrentRoute();
     }
   }
@@ -161,6 +224,7 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
   componentWillUnmount() {
     this.orderRequestId += 1;
     this.conversationsRequestId += 1;
+    this.ordersRequestId += 1;
   }
 
   private getChapterFromProps() {
@@ -171,8 +235,12 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
 
   private loadDataForCurrentRoute = () => {
     const chapter = this.getChapterFromProps();
+    if (this.props.user && chapter === 'Orders' && !this.props.objectId) {
+      void this.fetchOrders();
+    }
     if (this.props.user && chapter === 'Orders' && this.props.objectId) {
       void this.fetchOrder(this.props.objectId);
+      void this.fetchOrders();
     }
     if (
       this.props.user &&
@@ -180,6 +248,31 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       !this.props.objectId
     ) {
       void this.fetchConversations();
+    }
+  };
+
+  private fetchOrders = async () => {
+    const requestId = ++this.ordersRequestId;
+    this.setState({ isOrdersLoading: true, ordersError: '' });
+    try {
+      const data = await this.gql<{ orders: IOrder[] }>(
+        CUSTOMER_ORDERS_QUERY
+      );
+      if (requestId !== this.ordersRequestId) return;
+      this.setState({
+        orders: data.orders ?? [],
+        isOrdersLoading: false,
+      });
+    } catch (error: unknown) {
+      if (requestId !== this.ordersRequestId) return;
+      this.setState({
+        orders: [],
+        isOrdersLoading: false,
+        ordersError:
+          error instanceof Error
+            ? error.message
+            : this.ML('Failed to load orders'),
+      });
     }
   };
 
@@ -224,8 +317,17 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       conversations: [],
       isConversationsLoading: false,
       conversationsError: '',
+      orders: [],
+      isOrdersLoading: false,
+      ordersError: '',
     });
-    if (chapter === 'Conversations') void this.fetchConversations();
+    this.setState({ newOrderConversation: null });
+    if (chapter === 'Conversations') {
+      void this.fetchConversations();
+    }
+    if (chapter === 'Orders') {
+      void this.fetchOrders();
+    }
   };
 
   private openConversation = (conversationId: string) => {
@@ -271,6 +373,7 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
     }
     this.orderRequestId += 1;
     this.conversationsRequestId += 1;
+    this.ordersRequestId += 1;
     this.setState({
       objectId: undefined,
       order: null,
@@ -279,7 +382,11 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
       conversations: [],
       isConversationsLoading: false,
       conversationsError: '',
+      orders: [],
+      isOrdersLoading: false,
+      ordersError: '',
     });
+    void this.fetchOrders();
   };
 
   private closeConversation = () => {
@@ -290,6 +397,104 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
     this.setState({ objectId: undefined });
     void this.fetchConversations();
   };
+
+  private openOrderConversation = (order: {
+    id: string;
+    number?: string;
+  }) => {
+    this.setState({
+      newOrderConversation: {
+        id: order.id,
+        number: order.number,
+      },
+    });
+  };
+
+  private renderPreviousOrders() {
+    if (this.state.isOrdersLoading) {
+      return (
+        <p className="customer-order-message" aria-live="polite">
+          {this.ML('Loading orders...')}
+        </p>
+      );
+    }
+    if (this.state.ordersError) {
+      return (
+        <p className="customer-order-message customer-order-error" role="alert">
+          {this.state.ordersError}
+        </p>
+      );
+    }
+    if (this.state.orders.length === 0) {
+      return (
+        <p className="customer-order-message">
+          {this.ML(CUSTOMER_ORDER_TEXT.noOrders)}
+        </p>
+      );
+    }
+
+    return (
+      <ul className="customer-orders-list">
+        {this.state.orders.map((order) => {
+          if (!order.id) return null;
+          const orderId = order.id;
+          const orderDate = order.createdAt ? new Date(order.createdAt) : null;
+          return (
+            <li key={order.id} className="customer-order-card">
+              <button
+                type="button"
+                className="customer-order-card-main"
+                onClick={() => {
+                  const path = `/customer/Orders/${orderId}`;
+                  window.history.pushState({}, '', path);
+                  this.setState({ objectId: orderId });
+                  void this.fetchOrder(orderId);
+                }}
+              >
+                <span>
+                  <strong>
+                    {this.ML('Order')} {order.number && `#${order.number}`}
+                  </strong>
+                  {orderDate && !Number.isNaN(orderDate.getTime()) && (
+                    <span className="customer-order-card-date">
+                      {this.ML(CUSTOMER_ORDER_TEXT.orderDate)}:{' '}
+                      <time dateTime={orderDate.toISOString()}>
+                        {orderDate.toLocaleDateString(this.getLanguage())}
+                      </time>
+                    </span>
+                  )}
+                </span>
+                {order.status && (
+                  <span
+                    className={`customer-order-status customer-order-status--${order.status.toLowerCase()}`}
+                  >
+                    {this.ML(order.status)}
+                  </span>
+                )}
+              </button>
+              {order.totalPrice !== undefined && (
+                <strong className="customer-order-card-total">
+                  {this.toCurrency(order.totalPrice)}
+                </strong>
+              )}
+              <button
+                type="button"
+                className="btn-primary customer-order-conversation-button"
+                onClick={() =>
+                  this.openOrderConversation({
+                    id: orderId,
+                    number: order.number,
+                  })
+                }
+              >
+                {this.ML(CUSTOMER_ORDER_TEXT.startConversation)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
   private renderConversations() {
     if (this.state.isConversationsLoading) {
@@ -499,6 +704,9 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
   }
 
   render() {
+    const selectedLocation = this.props.companyInfo?.locations.find(
+      (location) => location.id === this.props.currentLocation
+    );
     return (
       <div className="customer-container">
         <div className="customer-toolbar">
@@ -520,6 +728,22 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
               {this.ML(chapter)}
             </button>
           ))}
+          {this.props.companyInfo &&
+            this.props.companyInfo.locations.length > 1 && (
+              <button
+                type="button"
+                className="customer-location-button"
+                aria-label={this.ML(CUSTOMER_ORDER_TEXT.changeLocation)}
+                title={this.ML(CUSTOMER_ORDER_TEXT.changeLocation)}
+                onClick={this.props.onLocationClick}
+              >
+                <span aria-hidden="true">📍</span>
+                <span className="customer-location-name">
+                  {selectedLocation?.name ??
+                    this.ML(CUSTOMER_ORDER_TEXT.changeLocation)}
+                </span>
+              </button>
+            )}
           <button
             type="button"
             className="nav-link nav-home-btn"
@@ -530,6 +754,26 @@ export default class Customer extends Proto<ICustomerProps, ICustomerState> {
           <span>{this.props.user?.name}</span>
         </div>
         <main className="customer-content-container">
+          {this.props.user &&
+            this.state.chapter === 'Orders' &&
+            !this.state.objectId &&
+            (this.state.newOrderConversation ? (
+              <section className="customer-orders-section">
+                <Conversation
+                  user={this.props.user}
+                  currentLocation={this.props.currentLocation}
+                  orderId={this.state.newOrderConversation.id}
+                  initialSubject={`${this.ML(CUSTOMER_ORDER_TEXT.subject)} ${this.state.newOrderConversation.number ? `#${this.state.newOrderConversation.number}` : ''}`.trim()}
+                  mode="full"
+                  onClose={() => this.setState({ newOrderConversation: null })}
+                />
+              </section>
+            ) : (
+              <section className="customer-orders-section">
+                <h1>{this.ML(CUSTOMER_ORDER_TEXT.previousOrders)}</h1>
+                {this.renderPreviousOrders()}
+              </section>
+            ))}
           {this.props.user &&
             this.state.chapter === 'Orders' &&
             this.state.objectId &&
