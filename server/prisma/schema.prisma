@@ -53,6 +53,11 @@ model Location {
   timezone                 String                 @default("Europe/Belgrade") // Например: "Europe/Moscow"
   currencyCode             String                 @default("RSD") // ISO 4217: "USD", "EUR", "GEL", "RUB"
   currencySymbol           String                 @default("din") // "$", "€", "₾", "₽"
+  openingHours             Json?
+  isManuallyPaused         Boolean                @default(false)
+  pausedUntil              DateTime?
+  openingBufferMinutes     Int                    @default(45)
+  closingCutoffMinutes     Int                    @default(30)
   city                     String?
   location                 Json?
   deliveryPricePerKm       Float?

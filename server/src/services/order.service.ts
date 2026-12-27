@@ -9,10 +9,9 @@ import { PushService } from './push.service.js';
 import {
     CreateOrderInput,
     CreateOrderProductInput,
-    IOrderProduct,
 } from '@df/types/order';
 import { IPushMessage } from '@df/types/pushes';
-import { IProductVariant } from '@df/types/product';
+import { getLocationStatus, normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -116,7 +115,10 @@ export class OrderService {
                 products: true,
             },
         });
-        const calcData = await Promise.all([stocks, userDraft]);
+        const location = ctx.locationId
+            ? prisma.location.findUnique({ where: { id: ctx.locationId } })
+            : Promise.resolve(null);
+        const calcData = await Promise.all([stocks, userDraft, location]);
         let plannedReadyAt: Date | null = null;
         for (const product of order.products) {
             const stock = calcData[0].find((el) => el.id === product.productId);
@@ -153,6 +155,27 @@ export class OrderService {
                         plannedReadyAt = rounded;
                     }
                 }
+            }
+        }
+        if (calcData[2]) {
+            const locationSchedule: LocationSchedule = {
+                timezone: calcData[2].timezone,
+                openingHours: (calcData[2].openingHours as LocationSchedule['openingHours']) ?? null,
+                isManuallyPaused: calcData[2].isManuallyPaused,
+                pausedUntil: calcData[2].pausedUntil,
+                openingBufferMinutes: calcData[2].openingBufferMinutes,
+                closingCutoffMinutes: calcData[2].closingCutoffMinutes,
+            };
+            if (!plannedReadyAt) {
+                const status = getLocationStatus(locationSchedule, new Date(), true);
+                if (!status.isOpen) {
+                    plannedReadyAt = status.opensAt;
+                }
+            } else {
+                plannedReadyAt = normalizeLocationDeliveryTime(
+                    locationSchedule,
+                    plannedReadyAt
+                );
             }
         }
         return {

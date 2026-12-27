@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IMLString } from '@df/types/mlstring';
 import type {} from '../App';
 import { I18nContext, type I18nContextValue } from '../i18n/I18nContext';
 import Proto, { IProtoProps, IProtoState } from '../proto';
@@ -80,7 +81,35 @@ interface BasketDrawerState extends IProtoState {
   error: string;
   sent: boolean;
   agreedToRules: boolean;
+  agreedToDelayedReadyTime: boolean;
 }
+
+const READY_TIME_TEXT = {
+  reminder: {
+    default: 'The order may be ready later than usual.',
+    ts: {
+      ru: 'Заказ может быть готов позже обычного.',
+      sr: 'Porudžbina može biti spremna kasnije nego obično.',
+      en: 'The order may be ready later than usual.',
+    },
+  } satisfies IMLString,
+  consent: {
+    default: 'I understand and agree to the extended preparation time.',
+    ts: {
+      ru: 'Я понимаю и согласен с увеличенным сроком изготовления заказа.',
+      sr: 'Razumem i prihvatam produženo vreme pripreme porudžbine.',
+      en: 'I understand and agree to the extended preparation time.',
+    },
+  } satisfies IMLString,
+  consentRequired: {
+    default: 'Please confirm your agreement with the extended preparation time.',
+    ts: {
+      ru: 'Пожалуйста, подтвердите согласие с увеличенным сроком изготовления заказа.',
+      sr: 'Molimo potvrdite saglasnost sa produženim vremenom pripreme porudžbine.',
+      en: 'Please confirm your agreement with the extended preparation time.',
+    },
+  } satisfies IMLString,
+};
 
 class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
   static contextType = I18nContext;
@@ -163,6 +192,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
     error: '',
     sent: false,
     agreedToRules: false,
+    agreedToDelayedReadyTime: false,
   };
 
   componentDidMount() {
@@ -185,6 +215,25 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
     prevProps: BasketDrawerProps,
     prevState: BasketDrawerState
   ) {
+    const previousReadyTime = prevProps.order?.orderDate
+      ? new Date(prevProps.order.orderDate).getTime()
+      : null;
+    const currentReadyTime = this.props.order?.orderDate
+      ? new Date(this.props.order.orderDate).getTime()
+      : null;
+    if (
+      previousReadyTime !== currentReadyTime ||
+      (!prevProps.isOpen && this.props.isOpen)
+    ) {
+      if (
+        this.state.agreedToDelayedReadyTime &&
+        (previousReadyTime !== currentReadyTime ||
+          (!prevProps.isOpen && this.props.isOpen))
+      ) {
+        this.setState({ agreedToDelayedReadyTime: false });
+      }
+    }
+
     if (!prevProps.isOpen && this.props.isOpen) {
       if (typeof window.gtag === 'function') {
         window.gtag('event', 'view_cart');
@@ -577,6 +626,17 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
       return;
     }
 
+    if (
+      this.getPlannedReadyLabel() &&
+      !this.state.agreedToDelayedReadyTime
+    ) {
+      this.setState({
+        error: this.ML(READY_TIME_TEXT.consentRequired),
+        sent: false,
+      });
+      return;
+    }
+
     const order = this.props.order;
     if (!order?.products.length) {
       this.setState({ error: this.ML('Basket is empty.'), sent: false });
@@ -740,7 +800,9 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                     this.props.disableConrols ||
                     !this.props.order?.id ||
                     deliveryTariffUnavailable ||
-                    !this.state.agreedToRules
+                    !this.state.agreedToRules ||
+                    (Boolean(plannedReadyLabel) &&
+                      !this.state.agreedToDelayedReadyTime)
                   }
                 >
                   {this.state.loading
@@ -759,6 +821,26 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                   </button>
                 )}
               </div>
+              {plannedReadyLabel && (
+                <label className="basket-delayed-ready-agreement">
+                  <input
+                    type="checkbox"
+                    checked={this.state.agreedToDelayedReadyTime}
+                    onChange={(event) =>
+                      this.setState({
+                        agreedToDelayedReadyTime: event.target.checked,
+                      })
+                    }
+                  />
+                  <span>
+                    <strong>{this.ML(READY_TIME_TEXT.reminder)}</strong>
+                    <span>{` ${plannedReadyLabel}.`}</span>
+                    <span className="basket-delayed-ready-consent">
+                      {this.ML(READY_TIME_TEXT.consent)}
+                    </span>
+                  </span>
+                </label>
+              )}
               <label className="basket-rules-agreement">
                 <input
                   type="checkbox"

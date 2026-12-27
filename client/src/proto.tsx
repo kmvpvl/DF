@@ -65,13 +65,16 @@ export default class Proto<
     return mls.toString(lang === undefined ? this.getLanguage() : lang);
   }
 
-  protected ML(str?: string, lang?: string): string {
+  protected ML(str?: string | IMLString, lang?: string): string {
     if (lang === undefined) {
       lang = this.getLanguage();
     }
     if (str === undefined) {
       console.warn('Empty or undefined string');
       return ``;
+    }
+    if (typeof str === 'object') {
+      return new MLString(str).toString(lang);
     }
     if (lang === undefined) return str;
     if (!mlStrings.has(str)) {

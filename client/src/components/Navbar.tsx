@@ -1,5 +1,7 @@
 import { I18nContext, type I18nContextValue } from '../i18n/I18nContext';
 import Proto, { IProtoProps, IProtoState } from '../proto';
+import { getLocationStatus, getNextLocationOpening } from '@df/types/location';
+import type { IMLString } from '@df/types/mlstring';
 
 interface NavbarProps extends IProtoProps {
   isToolPage: boolean;
@@ -14,11 +16,16 @@ interface NavbarProps extends IProtoProps {
   onLocationClick: () => void;
   onToolChapterChange: (chapter: string) => void;
   onLanguageChanged: (newLang: string) => void;
+  onPauseLocation?: (pausedUntil: Date | null) => Promise<void>;
+  onResumeLocation?: () => Promise<void>;
 }
 
 interface NavbarState extends IProtoState {
   sidebarCollapsed: boolean;
   sidebarOpen: boolean;
+  pauseMenuOpen: boolean;
+  pauseMode: 'today' | 'nextOpen';
+  pausedUntilLocal: string;
 }
 
 interface ToolChapterGroup {
@@ -63,6 +70,19 @@ const LANGUAGE_FLAGS: Record<string, string> = {
   sr: '🇷🇸',
 };
 
+const LOCATION_TEXT: Record<string, IMLString> = {
+  openUntil: { default: 'Open until', ts: { ru: 'Открыто до', sr: 'Отворено до', en: 'Open until' } },
+  opensAt: { default: 'Opens at', ts: { ru: 'Откроется в', sr: 'Otvara se u', en: 'Opens at' } },
+  open: { default: 'Open', ts: { ru: 'Открыто', sr: 'Otvoreno', en: 'Open' } },
+  closedUntil: { default: 'Closed until', ts: { ru: 'Закрыто до', sr: 'Zatvoreno do', en: 'Closed until' } },
+  pauseOrders: { default: 'Pause orders', ts: { ru: 'Поставить на паузу', sr: 'Pauziraj porudžbine', en: 'Pause orders' } },
+  resumeOrders: { default: 'Resume order acceptance', ts: { ru: 'Возобновить приём заказов', sr: 'Nastavi prijem porudžbina', en: 'Resume order acceptance' } },
+  untilToday: { default: 'Until today time', ts: { ru: 'До определённого времени сегодня', sr: 'Do određenog vremena danas', en: 'Until today time' } },
+  untilOpening: { default: 'Until next opening', ts: { ru: 'До следующего открытия', sr: 'Do sledećeg otvaranja', en: 'Until next opening' } },
+  pause: { default: 'Pause', ts: { ru: 'Поставить паузу', sr: 'Pauziraj', en: 'Pause' } },
+  cancel: { default: 'Cancel', ts: { ru: 'Отмена', sr: 'Otkaži', en: 'Cancel' } },
+};
+
 class Navbar extends Proto<NavbarProps, NavbarState> {
   static contextType = I18nContext;
   declare context: I18nContextValue | null;
@@ -72,6 +92,9 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
         ? window.localStorage.getItem(TOOL_SIDEBAR_COLLAPSED_KEY) === 'true'
         : false,
     sidebarOpen: false,
+    pauseMenuOpen: false,
+    pauseMode: 'today',
+    pausedUntilLocal: '',
   };
 
   componentDidUpdate(_previousProps: NavbarProps, previousState: NavbarState) {
@@ -89,6 +112,21 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
   scrollTo = (id: string) => {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  private getCurrentLocationStatus() {
+    const location = this.props.companyInfo?.locations.find(
+      (item) => item.id === this.props.currentLocation
+    );
+    return location ? getLocationStatus(location, new Date(), true) : null;
+  }
+
+  private formatStatusTime(date: Date | null): string {
+    if (!date) return '';
+    return new Intl.DateTimeFormat(this.getLanguage(), {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date);
+  }
 
   render() {
     const i18n = this.context;
@@ -123,6 +161,12 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
     ];
 
     const navbarClassName = isToolPage ? 'navbar navbar-tool' : 'navbar';
+    const locationStatus = this.getCurrentLocationStatus();
+    const locationStatusLabel = locationStatus?.isOpen
+      ? `${this.ML(LOCATION_TEXT.openUntil)} ${this.formatStatusTime(locationStatus.closesAt)}`
+      : locationStatus
+        ? `${this.ML(LOCATION_TEXT.opensAt)} ${this.formatStatusTime(locationStatus.opensAt)}`
+        : null;
 
     return (
       <nav className={navbarClassName}>
@@ -133,6 +177,13 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
             alt="DolceForte"
           />
           <span className="navbar-brand-text">DolceForte</span>
+          {locationStatusLabel && (
+            <span
+              className={`location-status ${locationStatus?.isOpen ? 'open' : 'closed'}`}
+            >
+              {locationStatusLabel}
+            </span>
+          )}
         </div>
 
         {isToolPage ? (
@@ -152,6 +203,84 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
             <span className="navbar-tool-badge">
               {this.ML(activeToolChapter).toString()}
             </span>
+            {locationStatus && (
+              <div className="staff-location-control">
+                <span
+                  className={`staff-location-status ${locationStatus.isOpen ? 'open' : 'closed'}`}
+                >
+                  {locationStatus.isOpen
+                    ? this.ML(LOCATION_TEXT.open)
+                    : `${this.ML(LOCATION_TEXT.closedUntil)} ${this.formatStatusTime(locationStatus.opensAt)}`}
+                </span>
+                {locationStatus.isOpen ? (
+                  <button
+                    type="button"
+                    className="staff-location-pause"
+                    onClick={() => this.setState({ pauseMenuOpen: true })}
+                  >
+                    {this.ML(LOCATION_TEXT.pauseOrders)}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="staff-location-resume"
+                    onClick={() => void this.props.onResumeLocation?.()}
+                  >
+                    {this.ML(LOCATION_TEXT.resumeOrders)}
+                  </button>
+                )}
+                {this.state.pauseMenuOpen && (
+                  <div className="staff-pause-menu">
+                    <select
+                      value={this.state.pauseMode}
+                      onChange={(event) =>
+                        this.setState({
+                          pauseMode: event.target.value as 'today' | 'nextOpen',
+                        })
+                      }
+                    >
+                      <option value="today">{this.ML(LOCATION_TEXT.untilToday)}</option>
+                      <option value="nextOpen">{this.ML(LOCATION_TEXT.untilOpening)}</option>
+                    </select>
+                    {this.state.pauseMode === 'today' && (
+                      <input
+                        type="datetime-local"
+                        value={this.state.pausedUntilLocal}
+                        onChange={(event) =>
+                          this.setState({ pausedUntilLocal: event.target.value })
+                        }
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const location = this.props.companyInfo?.locations.find(
+                          (item) => item.id === this.props.currentLocation
+                        );
+                        let pausedUntil: Date | null = null;
+                        if (this.state.pauseMode === 'today') {
+                          pausedUntil = this.state.pausedUntilLocal
+                            ? new Date(this.state.pausedUntilLocal)
+                            : null;
+                        } else if (location) {
+                          pausedUntil = getNextLocationOpening(location, new Date(), false);
+                        }
+                        void this.props.onPauseLocation?.(pausedUntil);
+                        this.setState({ pauseMenuOpen: false });
+                      }}
+                    >
+                      {this.ML(LOCATION_TEXT.pause)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => this.setState({ pauseMenuOpen: false })}
+                    >
+                      {this.ML(LOCATION_TEXT.cancel)}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <ul className="navbar-links">
