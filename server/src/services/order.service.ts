@@ -9,11 +9,9 @@ import { PushService } from './push.service.js';
 import {
     CreateOrderInput,
     CreateOrderProductInput,
-    IOrderProduct,
 } from '@df/types/order';
 import { IPushMessage } from '@df/types/pushes';
-import { IProductVariant } from '@df/types/product';
-import { normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
+import { getLocationStatus, normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -159,18 +157,26 @@ export class OrderService {
                 }
             }
         }
-        if (!plannedReadyAt) {
-            plannedReadyAt = new Date();
-        }
         if (calcData[2]) {
-            plannedReadyAt = normalizeLocationDeliveryTime(
-                {
-                    ...calcData[2],
-                    openingHours: (calcData[2].openingHours as LocationSchedule['openingHours']) ?? null,
-                    pausedUntil: calcData[2].pausedUntil,
-                },
-                plannedReadyAt
-            );
+            const locationSchedule: LocationSchedule = {
+                timezone: calcData[2].timezone,
+                openingHours: (calcData[2].openingHours as LocationSchedule['openingHours']) ?? null,
+                isManuallyPaused: calcData[2].isManuallyPaused,
+                pausedUntil: calcData[2].pausedUntil,
+                openingBufferMinutes: calcData[2].openingBufferMinutes,
+                closingCutoffMinutes: calcData[2].closingCutoffMinutes,
+            };
+            if (!plannedReadyAt) {
+                const status = getLocationStatus(locationSchedule, new Date(), true);
+                if (!status.isOpen) {
+                    plannedReadyAt = status.opensAt;
+                }
+            } else {
+                plannedReadyAt = normalizeLocationDeliveryTime(
+                    locationSchedule,
+                    plannedReadyAt
+                );
+            }
         }
         return {
             ...order,
