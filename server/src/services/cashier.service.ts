@@ -7,6 +7,7 @@ import type {
 import { GraphQLContext } from '../index.js';
 import { OrderService } from './order.service.js';
 import { STAFF_ROLES, authorize } from '../utils/auth.js';
+import { ProductionService } from './production.service.js';
 
 const PAYMENT_METHODS = [
     'ONLINE',
@@ -164,7 +165,7 @@ export class CashierService {
         }
         const nextLines = [...normalized.values()];
 
-        return ctx.prisma.$transaction(
+        const completedOrder = await ctx.prisma.$transaction(
             async (tx) => {
                 const draft = await this.assertDraft(
                     tx,
@@ -222,6 +223,7 @@ export class CashierService {
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
         );
+        return completedOrder;
     }
 
     static async cancelSale(ctx: GraphQLContext, orderId: string) {
@@ -245,7 +247,7 @@ export class CashierService {
         const method = paymentMethod.trim();
         if (!method) throw new Error('Payment method is required');
 
-        return ctx.prisma.$transaction(
+        const completedOrder = await ctx.prisma.$transaction(
             async (tx) => {
                 const draft = await this.assertDraft(
                     tx,
@@ -325,6 +327,16 @@ export class CashierService {
             },
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
         );
+        await Promise.all(
+            completedOrder.products.map((product) =>
+                ProductionService.ensureReplenishment(
+                    locationId,
+                    product.productId,
+                    product.variantLabel
+                )
+            )
+        );
+        return completedOrder;
     }
 
     static async sales(

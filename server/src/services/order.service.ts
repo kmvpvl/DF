@@ -12,6 +12,7 @@ import {
 } from '@df/types/order';
 import { IPushMessage } from '@df/types/pushes';
 import { getLocationStatus, normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
+import { ProductionService } from './production.service.js';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -891,7 +892,7 @@ export class OrderService {
             throw new Error('Location context is required to complete orders');
         }
 
-        return await prisma.$transaction(async (tx) => {
+        const completedOrder = await prisma.$transaction(async (tx) => {
             const updated = await tx.order.updateMany({
                 where: {
                     id: orderId,
@@ -933,6 +934,16 @@ export class OrderService {
             );
             return order;
         });
+        await Promise.all(
+            completedOrder.products.map((product) =>
+                ProductionService.ensureReplenishment(
+                    locationId,
+                    product.productId,
+                    product.variantLabel
+                )
+            )
+        );
+        return completedOrder;
     }
 
     static async cancelOrder(ctx: GraphQLContext, orderId: string) {

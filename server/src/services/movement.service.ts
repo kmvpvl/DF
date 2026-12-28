@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { GraphQLContext } from '../index.js';
 import { authorize } from '../utils/auth.js';
 import { CreateMovementInput } from '@df/types/movement';
+import { ProductionService } from './production.service.js';
 
 export class MovementService {
     static async getAll(
@@ -117,7 +118,7 @@ export class MovementService {
             throw new Error('Source and target locations must be different');
         }
 
-        return await prisma.$transaction(async (tx) => {
+        const movement = await prisma.$transaction(async (tx) => {
             const group = await tx.movementGroup.create({
                 data: {
                     label: data.label || null,
@@ -153,7 +154,13 @@ export class MovementService {
             ]);
 
             return movements[0];
-        });
+            });
+            await ProductionService.ensureReplenishment(
+                sourceLocationId,
+                data.productId,
+                data.variantLabel
+            );
+            return movement;
     }
 
     /**
@@ -176,8 +183,20 @@ export class MovementService {
             locationId: data.locationId || ctx.locationId!,
         };
 
-        return await client.movement.create({
+        const movement = await client.movement.create({
             data: { ...movementData, userId: ctx.userId },
         });
+        if (
+            data.type === MovementType.SALE ||
+            data.type === MovementType.WRITE_OFF ||
+            data.type === MovementType.MOVE_OUT
+        ) {
+            await ProductionService.ensureReplenishment(
+                movementData.locationId,
+                movementData.productId,
+                movementData.variantLabel
+            );
+        }
+        return movement;
     }
 }

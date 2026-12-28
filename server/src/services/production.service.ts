@@ -245,10 +245,33 @@ export class ProductionService {
     }
 
     static async availableQuantity(locationId: string, productId: string, variantLabel: string) {
-        const stock = await prisma.stockFreeBalance.findFirst({
+        const stock = await prisma.stockFreeBalance?.findFirst({
             where: { locationId, productId, variantLabel },
-        });
-        return stock ? stock.physical_balance - stock.reserved_balance : 0;
+        }).catch(() => null);
+        if (stock) return stock.physical_balance - stock.reserved_balance;
+
+        const movements = await prisma.movement.findMany({
+            where: { locationId, productId, variantLabel },
+            select: { type: true, quantity: true },
+        }).catch(() => []);
+        return movements.reduce((total, movement) => {
+            if (
+                movement.type === MovementType.PURCHASE ||
+                movement.type === MovementType.PRODUCTION ||
+                movement.type === MovementType.MOVE_IN ||
+                movement.type === MovementType.RETURN
+            ) {
+                return total + movement.quantity;
+            }
+            if (
+                movement.type === MovementType.SALE ||
+                movement.type === MovementType.WRITE_OFF ||
+                movement.type === MovementType.MOVE_OUT
+            ) {
+                return total - movement.quantity;
+            }
+            return total;
+        }, 0);
     }
 
     static async activeProductionQuantity(locationId: string, productId: string, variantLabel: string) {
@@ -262,5 +285,156 @@ export class ProductionService {
             _sum: { plannedQuantity: true },
         });
         return result._sum.plannedQuantity ?? 0;
+    }
+
+    static async ensureReplenishment(
+        locationId: string,
+        productId: string,
+        variantLabel?: string | null
+    ): Promise<void> {
+        const normalizedVariant = variantLabel?.trim();
+        if (!normalizedVariant) return;
+        const reorderPointClient = prisma.reorderPoint as
+            typeof prisma.reorderPoint | undefined;
+        if (!reorderPointClient?.findFirst) return;
+
+        const reorderPoint = await reorderPointClient.findFirst({
+            where: {
+                locationId,
+                productId,
+                variantLabel: normalizedVariant,
+                isActive: true,
+            },
+            include: {
+                location: true,
+                product: true,
+            },
+        });
+        if (!reorderPoint) return;
+
+        const productionLocationId =
+            reorderPoint.location.productionSiteLocationId || locationId;
+
+        const availableQuantity = await this.availableQuantity(
+            locationId,
+            productId,
+            normalizedVariant
+        );
+
+        const existingOrder = await prisma.productionOrder.findFirst({
+            where: {
+                destinationLocationId: locationId,
+                locationId: productionLocationId,
+                productId,
+                variantLabel: normalizedVariant,
+                status: {
+                    in: [
+                        ProductionOrderStatus.PLANNED,
+                        ProductionOrderStatus.IN_PROGRESS,
+                    ],
+                },
+            },
+            orderBy: { createdAt: 'desc' },
+        });
+
+        const otherActiveOrders = await prisma.productionOrder.aggregate({
+            where: {
+                destinationLocationId: locationId,
+                locationId: productionLocationId,
+                productId,
+                variantLabel: normalizedVariant,
+                status: {
+                    in: [
+                        ProductionOrderStatus.PLANNED,
+                        ProductionOrderStatus.IN_PROGRESS,
+                    ],
+                },
+                ...(existingOrder ? { id: { not: existingOrder.id } } : {}),
+            },
+            _sum: { plannedQuantity: true },
+        });
+
+        const targetQuantity = Math.max(
+            reorderPoint.minQuantity,
+            reorderPoint.targetQuantity ?? reorderPoint.minQuantity
+        );
+        const otherActiveQuantity =
+            otherActiveOrders._sum.plannedQuantity ?? 0;
+        const existingActiveQuantity = existingOrder?.plannedQuantity ?? 0;
+        let requiredQuantity =
+            targetQuantity -
+            availableQuantity -
+            otherActiveQuantity;
+        if (
+            availableQuantity +
+                otherActiveQuantity +
+                existingActiveQuantity >=
+            reorderPoint.minQuantity
+        ) {
+            return;
+        }
+
+        if (reorderPoint.minOrderQuantity &&
+            reorderPoint.minOrderQuantity > 0) {
+            requiredQuantity =
+                Math.ceil(requiredQuantity / reorderPoint.minOrderQuantity) *
+                reorderPoint.minOrderQuantity;
+        }
+
+        if (requiredQuantity <= 0) return;
+
+        if (existingOrder) {
+            const dueAt =
+                existingOrder.dueAt ||
+                (reorderPoint.leadTimeHours != null
+                    ? new Date(
+                        Date.now() +
+                        reorderPoint.leadTimeHours * 60 * 60 * 1000
+                    )
+                    : null);
+            await prisma.productionOrder.update({
+                where: { id: existingOrder.id },
+                data: {
+                    plannedQuantity: requiredQuantity,
+                    dueAt,
+                },
+            });
+            return;
+        }
+
+        const costSettings = await prisma.costSettings.findUnique({
+            where: { id: 'singleton' },
+        });
+        const mainProcessMapIds =
+            (costSettings?.productMainProcessMaps as unknown as
+                Record<string, string> | null) ?? {};
+        const processMapId = mainProcessMapIds[productId];
+        const processMap = processMapId
+            ? await prisma.processMap.findFirst({
+                where: { id: processMapId, productId },
+            })
+            : null;
+
+        const dueAt =
+            reorderPoint.leadTimeHours != null
+                ? new Date(
+                    Date.now() +
+                    reorderPoint.leadTimeHours * 60 * 60 * 1000
+                )
+                : null;
+
+        await prisma.productionOrder.create({
+            data: {
+                orderNumber: await this.nextOrderNumber(),
+                status: ProductionOrderStatus.PLANNED,
+                productId,
+                variantLabel: normalizedVariant,
+                plannedQuantity: requiredQuantity,
+                locationId: productionLocationId,
+                destinationLocationId: locationId,
+                processMapName: processMap?.name || null,
+                dueAt,
+            },
+        });
     }
 }
