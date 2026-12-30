@@ -52,6 +52,7 @@ import type {
     CashierProductInput,
     CashierSalesFilters,
 } from '@df/types/cashier';
+import { CourierService } from './services/courier.service.js';
 
 const DEFAULT_SESSION_DURATION_MINUTES = 2880; // 48 hours
 
@@ -531,6 +532,21 @@ const resolvers = {
 
             return user;
         },
+        courier: async (
+            _: unknown,
+            __: unknown,
+            ctx: GraphQLContext
+        ) => CourierService.getCourier(ctx),
+        courierOrders: async (
+            _: unknown,
+            __: unknown,
+            ctx: GraphQLContext
+        ) => CourierService.listOrders(ctx),
+        courierOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => CourierService.getOrder(ctx, orderId),
         costSettings: async (_: unknown, __: unknown, ctx: GraphQLContext) => {
             return await CostSettingsService.get(ctx);
         },
@@ -556,6 +572,16 @@ const resolvers = {
             await AddressService.estimateDelivery(ctx, dest),
     },
     Mutation: {
+        setCourierAvailability: async (
+            _: unknown,
+            { isAvailable }: { isAvailable: boolean },
+            ctx: GraphQLContext
+        ) => CourierService.setAvailability(ctx, isAvailable),
+        claimCourierOrder: async (
+            _: unknown,
+            { orderId }: { orderId: string },
+            ctx: GraphQLContext
+        ) => CourierService.claimOrder(ctx, orderId),
         startConversation: async (
             _: unknown,
             { input }: { input: StartConversationInput },
@@ -1428,6 +1454,7 @@ const resolvers = {
             ctx: GraphQLContext
         ) => {
             const order = await OrderService.dispatchOrder(ctx, orderId);
+            await CourierService.notifyAvailableCouriers(ctx, order.id);
             return {
                 order,
                 ...(await PushService.notifyCustomerOrderStatus(
@@ -1509,6 +1536,14 @@ const resolvers = {
         },
     },
     User: {
+        courier: async (
+            user: { id: string },
+            _: unknown,
+            ctx: GraphQLContext
+        ) =>
+            ctx.prisma.courier.findUnique({
+                where: { userId: user.id },
+            }),
         staffAccess: (
             user: { id: string },
             _: unknown,
@@ -1523,6 +1558,20 @@ const resolvers = {
         updatedAt: (user: { updatedAt: Date | string }) => {
             return new Date(user.updatedAt).toISOString();
         },
+    },
+    Order: {
+        location: async (
+            order: {
+                location?: unknown;
+                locationId: string;
+            },
+            _: unknown,
+            ctx: GraphQLContext
+        ) =>
+            order.location ??
+            ctx.prisma.location.findUniqueOrThrow({
+                where: { id: order.locationId },
+            }),
     },
     Movement: {
         createdAt: (user: { createdAt: Date | string }) => {

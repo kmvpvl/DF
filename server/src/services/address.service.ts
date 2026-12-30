@@ -106,6 +106,62 @@ export function calculateDeliveryCost(
 }
 
 export class AddressService {
+    static async estimateRouteBetween(
+        source: ICoords,
+        dest: ICoords
+    ): Promise<ExternalRouteEstimate> {
+        if (!isCoords(source) || !isCoords(dest)) {
+            throw new Error('Route coordinates are invalid');
+        }
+        const apiKey = process.env.ORS_API_KEY;
+        if (!apiKey) throw new Error('ORS_API_KEY is not configured');
+        const routeCacheKey = [
+            source.lat.toFixed(6),
+            source.lon.toFixed(6),
+            dest.lat.toFixed(6),
+            dest.lon.toFixed(6),
+        ].join(':');
+        return getCached(routeCache, routeCacheKey, ROUTE_TTL_MS, async () => {
+            const params = new URLSearchParams({
+                api_key: apiKey,
+                start: `${source.lon},${source.lat}`,
+                end: `${dest.lon},${dest.lat}`,
+            });
+            const response = await fetch(
+                `https://api.heigit.org/openrouteservice/v2/directions/driving-car?${params}`
+            );
+            if (!response.ok) {
+                throw new Error(
+                    `Route calculation service failed (HTTP ${response.status})`
+                );
+            }
+            const data = (await response.json()) as {
+                features?: {
+                    properties?: {
+                        summary?: {
+                            distance?: unknown;
+                            duration?: unknown;
+                        };
+                    };
+                }[];
+            };
+            const summary = data.features?.[0]?.properties?.summary;
+            if (
+                typeof summary?.distance !== 'number' ||
+                !Number.isFinite(summary.distance) ||
+                summary.distance < 0 ||
+                typeof summary.duration !== 'number' ||
+                !Number.isFinite(summary.duration) ||
+                summary.duration < 0
+            ) {
+                throw new Error('Route calculation service returned invalid data');
+            }
+            return {
+                distanceMeters: summary.distance,
+                durationSeconds: summary.duration,
+            };
+        });
+    }
     private static async getLocation(
         ctx: GraphQLContext
     ): Promise<DeliveryLocationConfig> {

@@ -11,6 +11,7 @@ export type ConversationStatus =
 export const ConversationParticipantRole = {
   CUSTOMER: "CUSTOMER",
   STAFF: "STAFF",
+  COURIER: "COURIER",
 } as const;
 
 export type ConversationParticipantRole =
