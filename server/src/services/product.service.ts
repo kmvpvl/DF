@@ -428,6 +428,12 @@ export class ProductService {
                         },
                     },
                 },
+                locationConfigs: {
+                    none: {
+                        locationId: locationId ?? ctx.locationId,
+                        isPublicInLocation: false,
+                    },
+                },
             },
             include: {
                 stockBalances: true,

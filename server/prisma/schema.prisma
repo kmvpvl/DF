@@ -51,6 +51,7 @@ enum BroadcastPushStatus {
 model Location {
   id                       String                 @id @default(cuid())
   name                     String
+  googleReviewUrl          String?
   timezone                 String                 @default("Europe/Belgrade") // Например: "Europe/Moscow"
   currencyCode             String                 @default("RSD") // ISO 4217: "USD", "EUR", "GEL", "RUB"
   currencySymbol           String                 @default("din") // "$", "€", "₾", "₽"

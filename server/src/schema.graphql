@@ -114,6 +114,7 @@ type Chapter {
 type Location {
     id: ID!
     name: String!
+    googleReviewUrl: String
     productionSiteLocationId: ID
     timezone: String!
     currencyCode: String! # ISO 4217: "USD", "GEL", "RUB"

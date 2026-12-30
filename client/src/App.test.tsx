@@ -27,7 +27,72 @@ describe('App', () => {
 
   afterEach(() => {
     cleanup();
+    window.history.replaceState({}, '', '/');
     vi.unstubAllGlobals();
+  });
+
+  it('uses the location selected by a public menu link', async () => {
+    window.history.replaceState({}, '', '/?locationId=location-2');
+    const storedValues = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: vi.fn((key: string) => storedValues.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) =>
+        storedValues.set(key, value)
+      ),
+      removeItem: vi.fn((key: string) => storedValues.delete(key)),
+    });
+    mockFetch.mockImplementation(async (_url: string, init: RequestInit) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      return {
+        json: async () =>
+          query.includes('SessionUser')
+            ? { data: { sessionUser: null } }
+            : query.includes('companyInfo')
+              ? {
+                  data: {
+                    companyInfo: {
+                      id: 'company-1',
+                      name: 'DolceForte',
+                      locations: [
+                        {
+                          id: 'location-1',
+                          name: 'Belgrade',
+                          currencySymbol: 'din',
+                        },
+                        {
+                          id: 'location-2',
+                          name: 'Novi Sad',
+                          currencySymbol: 'din',
+                        },
+                      ],
+                    },
+                    chapters: [],
+                  },
+                }
+              : { data: { getPublicProductsWithStock: [] } },
+      };
+    });
+
+    render(
+      <I18nProvider>
+        <App />
+      </I18nProvider>
+    );
+
+    await waitFor(() => {
+      expect(storedValues.get('dolceforte.locationId')).toBe('location-2');
+    });
+    await waitFor(() => {
+      const productRequest = mockFetch.mock.calls
+        .map(([, init]) => init as RequestInit)
+        .find((init) => {
+          const { query } = JSON.parse(String(init.body)) as { query: string };
+          return query.includes('getPublicProductsWithStock');
+        });
+      expect(productRequest?.headers).toMatchObject({
+        'df-location-id': 'location-2',
+      });
+    });
   });
 
   it('renders the app brand', () => {

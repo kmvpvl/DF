@@ -13,9 +13,10 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@df/types": "*",
+    "qrcode.react": "^4.2.0",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "@df/types": "*"
+    "react-dom": "^18.2.0"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.9.1",

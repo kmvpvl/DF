@@ -34,6 +34,7 @@ import { DeliveryRules } from './components/deliveryRules/deliveryRules.tsx';
 import { UsingRules } from './components/usingRules/usingRules.tsx';
 import { PrivacyRules } from './components/privacyRules/privacyRules.tsx';
 import Courier from './components/sections/Courier';
+import DigitalSignage from './components/sections/DigitalSignage';
 
 const API_URL = `${import.meta.env.VITE_API_BASE_URL}/graphql`;
 //console.log('Using API URL:', API_URL);
@@ -248,13 +249,23 @@ class App extends Proto<AppProps, AppState> {
       }>(QUERY_COMPANY_INFO);
       const { companyInfo, chapters } = data;
       const locations = companyInfo?.locations ?? [];
+      const requestedLocationId = new URLSearchParams(
+        window.location.search
+      ).get('locationId');
+      const requestedLocation = locations.find(
+        (location) => location.id === requestedLocationId
+      );
       const savedLocationId = localStorage.getItem(LOCATION_STORAGE_KEY);
       const savedLocationIsValid = locations.some(
         (location) => location.id === savedLocationId
       );
-      let currentLocation = savedLocationIsValid ? savedLocationId : null;
+      let currentLocation = requestedLocation?.id ??
+        (savedLocationIsValid ? savedLocationId : null);
       if (savedLocationId && !savedLocationIsValid) {
         localStorage.removeItem(LOCATION_STORAGE_KEY);
+      }
+      if (requestedLocation) {
+        localStorage.setItem(LOCATION_STORAGE_KEY, requestedLocation.id);
       }
       if (locations.length === 1) {
         currentLocation = locations[0].id;
@@ -299,6 +310,7 @@ class App extends Proto<AppProps, AppState> {
   }
 
   componentDidMount() {
+    if (window.location.pathname.startsWith('/tv/')) return;
     void this.restoreSessionFromServer();
     this.scheduleSessionSync();
     void this.fetchCompanyInfo();
@@ -1129,6 +1141,10 @@ class App extends Proto<AppProps, AppState> {
   }
 
   render() {
+    if (window.location.pathname.startsWith('/tv/')) {
+      return <DigitalSignage />;
+    }
+
     const i18n = this.context;
     if (!i18n) {
       throw new Error('App must be used within I18nProvider');

@@ -17,6 +17,7 @@ export interface LocationStatus {
 export interface ILocation {
     id: string;
     name: string;
+    googleReviewUrl?: string | null;
     timezone: string;
     currencyCode: string;
     currencySymbol: string;
