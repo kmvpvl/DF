@@ -6,12 +6,16 @@ import type { IMLString } from '@df/types/mlstring';
 interface NavbarProps extends IProtoProps {
   isToolPage: boolean;
   isStaffUser: boolean;
+  isCourierUser?: boolean;
+  isCourierPage?: boolean;
   basketCount: number;
   activeToolChapter: string;
   onUserClick: () => void;
   onBasketClick: () => void;
   onCustomerClick: () => void;
   onToolClick: () => void;
+  onCourierClick?: () => void;
+  onCourierChapterChange?: (chapter: string) => void;
   onHomeClick: () => void;
   onLocationClick: () => void;
   onToolChapterChange: (chapter: string) => void;
@@ -41,6 +45,18 @@ interface ToolChapterConfig {
 }
 
 const TOOL_SIDEBAR_COLLAPSED_KEY = 'dolceforte.staffSidebarCollapsed';
+const COURIER_CHAPTER_CONFIG = [
+  { id: 'Orders', icon: '🧾' },
+  { id: 'Conversations', icon: '💬' },
+];
+const COURIER_AREA_LABEL: IMLString = {
+  default: 'Courier Area',
+  ts: { en: 'Courier Area', ru: 'Кабинет курьера', sr: 'Kurirski kabinet' },
+};
+const COURIER_LABEL: IMLString = {
+  default: 'Courier',
+  ts: { en: 'Courier', ru: 'Курьер', sr: 'Kurir' },
+};
 
 const TOOL_CHAPTER_CONFIG: ToolChapterConfig[] = [
   { id: 'Orders', icon: '🧾', group: 'orders' },
@@ -140,6 +156,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
       companyInfo,
       currentLocation,
       isToolPage,
+      isCourierPage,
       isStaffUser,
       basketCount,
       activeToolChapter,
@@ -160,9 +177,17 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
       //Impleme{ id: 'about', label: this.ML('About').toString() },
     ];
 
-    const navbarClassName = isToolPage ? 'navbar navbar-tool' : 'navbar';
+    const isPortalPage = isToolPage || isCourierPage;
+    const sidebarId = isCourierPage ? 'courier-sidebar' : 'staff-sidebar';
+    const navbarClassName = isCourierPage
+      ? 'navbar navbar-tool navbar-courier'
+      : isToolPage
+        ? 'navbar navbar-tool'
+        : 'navbar';
     const locationStatus = this.getCurrentLocationStatus();
-    const locationStatusLabel = locationStatus?.isOpen
+    const locationStatusLabel = isCourierPage
+      ? null
+      : locationStatus?.isOpen
       ? `${this.ML(LOCATION_TEXT.openUntil)} ${this.formatStatusTime(locationStatus.closesAt)}`
       : locationStatus
         ? `${this.ML(LOCATION_TEXT.opensAt)} ${this.formatStatusTime(locationStatus.opensAt)}`
@@ -186,13 +211,13 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
           )}
         </div>
 
-        {isToolPage ? (
+        {isPortalPage ? (
           <div className="navbar-tool-center" aria-live="polite">
             <button
               className="staff-menu-toggle"
               type="button"
               aria-expanded={this.state.sidebarOpen}
-              aria-controls="staff-sidebar"
+              aria-controls={sidebarId}
               onClick={() =>
                 this.setState({ sidebarOpen: !this.state.sidebarOpen })
               }
@@ -203,7 +228,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
             <span className="navbar-tool-badge">
               {this.ML(activeToolChapter).toString()}
             </span>
-            {locationStatus && (
+            {locationStatus && !isCourierPage && (
               <div className="staff-location-control">
                 <span
                   className={`staff-location-status ${locationStatus.isOpen ? 'open' : 'closed'}`}
@@ -299,7 +324,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
           </ul>
         )}
 
-        {isToolPage && (
+        {isPortalPage && (
           <>
             {this.state.sidebarOpen && (
               <button
@@ -310,13 +335,19 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               />
             )}
             <aside
-              id="staff-sidebar"
+              id={sidebarId}
               className={`staff-sidebar${this.state.sidebarCollapsed ? ' collapsed' : ''}${this.state.sidebarOpen ? ' open' : ''}`}
-              aria-label={this.ML('Staff navigation').toString()}
+              aria-label={
+                isCourierPage
+                  ? this.ML(COURIER_AREA_LABEL)
+                  : this.ML('Staff navigation').toString()
+              }
             >
               <div className="staff-sidebar-header">
                 <span className="staff-sidebar-title">
-                  {this.ML('Staff Area').toString()}
+                  {isCourierPage
+                    ? this.ML(COURIER_AREA_LABEL)
+                    : this.ML('Staff Area').toString()}
                 </span>
                 <button
                   className="staff-sidebar-collapse"
@@ -339,7 +370,39 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
                 </button>
               </div>
               <nav className="staff-sidebar-content">
-                {TOOL_CHAPTER_GROUPS.map((group) => {
+                {isCourierPage ? (
+                  <section className="staff-sidebar-group">
+                    <ul>
+                      {COURIER_CHAPTER_CONFIG.map((chapter) => (
+                        <li key={chapter.id}>
+                          <button
+                            className={`staff-sidebar-link${activeToolChapter === chapter.id ? ' active' : ''}`}
+                            type="button"
+                            title={
+                              this.state.sidebarCollapsed
+                                ? this.ML(chapter.id).toString()
+                                : undefined
+                            }
+                            aria-current={
+                              activeToolChapter === chapter.id ? 'page' : undefined
+                            }
+                            onClick={() => {
+                              this.props.onCourierChapterChange?.(chapter.id);
+                              this.setState({ sidebarOpen: false });
+                            }}
+                          >
+                            <span className="staff-sidebar-icon" aria-hidden="true">
+                              {chapter.icon}
+                            </span>
+                            <span className="staff-sidebar-label">
+                              {this.ML(chapter.id).toString()}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : TOOL_CHAPTER_GROUPS.map((group) => {
                   const chapters = TOOL_CHAPTER_CONFIG.filter(
                     (chapter) => chapter.group === group.id
                   );
@@ -391,7 +454,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
         )}
 
         <div className="navbar-right">
-          {companyInfo && companyInfo?.locations.length > 1 ? (
+          {!isCourierPage && companyInfo && companyInfo?.locations.length > 1 ? (
             <button
               className="location-btn"
               type="button"
@@ -407,7 +470,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               </span>
             </button>
           ) : null}
-          {!isToolPage && (
+          {!isPortalPage && (
             <button
               className="basket-btn"
               aria-label={this.ML('Basket').toString()}
@@ -441,7 +504,7 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               ))}
             </select>
           </label>
-          {isToolPage ? (
+          {isPortalPage ? (
             <button
               className="nav-link nav-link-accent nav-home-btn"
               onClick={onHomeClick}
@@ -449,18 +512,25 @@ class Navbar extends Proto<NavbarProps, NavbarState> {
               {this.ML('Home').toString()}
             </button>
           ) : (
-            isStaffUser && (
-              <button className="nav-link" onClick={onToolClick}>
-                {this.ML('Tool').toString()}
-              </button>
-            )
+            <>
+              {!isCourierPage && isStaffUser && (
+                <button className="nav-link" onClick={onToolClick}>
+                  {this.ML('Tool').toString()}
+                </button>
+              )}
+              {this.props.isCourierUser && (
+                <button className="nav-link" onClick={this.props.onCourierClick}>
+                  {this.ML(COURIER_LABEL)}
+                </button>
+              )}
+            </>
           )}
-          {isStaffUser && (
+          {!isCourierPage && isStaffUser && (
             <button className="nav-link"
               onClick={()=> window.location.reload()}
             >Reload</button>
           )}
-          {user && (
+          {!isCourierPage && user && (
             <button className="nav-user-button" onClick={onUserClick}>
               <span className="nav-user">
                 {this.ML('Hi').toString()}, {user.name}

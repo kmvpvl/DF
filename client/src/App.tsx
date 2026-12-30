@@ -33,6 +33,7 @@ import Customer from './components/sections/customer/customer.tsx';
 import { DeliveryRules } from './components/deliveryRules/deliveryRules.tsx';
 import { UsingRules } from './components/usingRules/usingRules.tsx';
 import { PrivacyRules } from './components/privacyRules/privacyRules.tsx';
+import Courier from './components/sections/Courier';
 
 const API_URL = `${import.meta.env.VITE_API_BASE_URL}/graphql`;
 //console.log('Using API URL:', API_URL);
@@ -62,6 +63,12 @@ const SESSION_USER_QUERY = `
       bank
       deliveryAddress
       pushSubscription
+      courier {
+        id
+        baseLocation
+        maxDeliveryRadiusKm
+        isAvailable
+      }
     }
   }
 `;
@@ -351,7 +358,7 @@ class App extends Proto<AppProps, AppState> {
   };
 
   private navigateTo = (
-    path: '/' | '/tool' | '/customer' | '/customer/Conversations'
+    path: '/' | '/tool' | '/customer' | '/customer/Conversations' | '/courier' | '/courier/Orders' | '/courier/Conversations'
   ) => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
@@ -470,6 +477,13 @@ class App extends Proto<AppProps, AppState> {
       }
 
       this.setState({ user: user ?? null }, () => {
+        if (!user && this.state.currentPage === 'courier') {
+          this.setState({
+            authOpen: true,
+            authInitialTab: 'login',
+            authEditingUser: null,
+          });
+        }
         void this.refreshPushSubscriptionState(user ?? null);
         if (user && this.state.currentLocation) void this.getReserves();
       });
@@ -867,6 +881,15 @@ class App extends Proto<AppProps, AppState> {
     this.navigateTo('/customer/Conversations');
   };
 
+  handleOpenCourierPage = () => {
+    this.navigateTo('/courier/Orders');
+  };
+
+  handleCourierChapterChange = (chapter: string) => {
+    if (chapter !== 'Orders' && chapter !== 'Conversations') return;
+    this.navigateTo(`/courier/${chapter}`);
+  };
+
   handleToolChapterChange = (chapter: string) => {
     this.setState({ activeChapter: chapter });
   };
@@ -1132,9 +1155,11 @@ class App extends Proto<AppProps, AppState> {
     const isStaffUser = user ? this.isStaffUser(user) : false;
     const isToolPage = currentPage === 'tool';
     const canAccessTool = isToolPage && isStaffUser;
+    const isCourierUser = Boolean(user?.courier);
+    const isCourierPage = currentPage === 'courier';
 
     const locationPicker =
-      this.state.locationPickerOpen && companyInfo ? (
+      this.state.locationPickerOpen && companyInfo && !isCourierPage ? (
         <div className="modal-overlay location-picker-overlay">
           <section
             className="modal location-picker"
@@ -1216,11 +1241,15 @@ class App extends Proto<AppProps, AppState> {
           currentLocation={this.state.currentLocation}
           isToolPage={isToolPage}
           isStaffUser={isStaffUser}
+          isCourierUser={isCourierUser}
+          isCourierPage={isCourierPage}
           basketCount={basketCount}
           onUserClick={this.handleUserEditClick}
           onBasketClick={this.handleOpenBasket}
           onCustomerClick={this.handleOpenCustomerConversations}
           onToolClick={this.handleOpenToolPage}
+          onCourierClick={this.handleOpenCourierPage}
+          onCourierChapterChange={this.handleCourierChapterChange}
           onHomeClick={this.handleOpenHomePage}
           activeToolChapter={activeToolChapter}
           onToolChapterChange={this.handleToolChapterChange}
@@ -1238,8 +1267,22 @@ class App extends Proto<AppProps, AppState> {
             )
           }
         />
-        <main className={isToolPage ? 'staff-main' : undefined}>
-          {isToolPage ? (
+        <main className={isToolPage || isCourierPage ? 'staff-main' : undefined}>
+          {isCourierPage ? (
+            isCourierUser ? (
+              <Courier
+                user={user}
+                companyInfo={companyInfo}
+                currentLocation={this.state.currentLocation}
+                chapter={activeToolChapter}
+                objectId={this.state.objectId}
+              />
+            ) : (
+              <section className="tool-access-denied" aria-live="polite">
+                <h1 className="section-title">{this.ML('Restricted')}</h1>
+              </section>
+            )
+          ) : isToolPage ? (
             canAccessTool ? (
               <Tool
                 activeChapter={activeToolChapter}

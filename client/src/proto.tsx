@@ -33,6 +33,12 @@ export interface User {
   bank?: string | null;
   deliveryAddress?: string | null;
   pushSubscription?: object | object[] | null;
+  courier?: {
+    id: string;
+    baseLocation: { lat: number; lon: number };
+    maxDeliveryRadiusKm: number;
+    isAvailable: boolean;
+  } | null;
 }
 
 export interface IProtoState {

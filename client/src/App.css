@@ -2702,6 +2702,9 @@ textarea.form-input {
   .navbar-tool .nav-home-btn {
     display: none;
   }
+  .navbar-courier .nav-home-btn {
+    display: inline-flex;
+  }
   .navbar-tool .nav-user {
     font-size: 0.8rem;
     white-space: nowrap;
@@ -2709,6 +2712,188 @@ textarea.form-input {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+.navbar-courier {
+  gap: 0.45rem;
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.navbar-courier .navbar-brand {
+  gap: 0.35rem;
+}
+
+.navbar-courier .navbar-brand-logo {
+  width: 32px;
+  height: 32px;
+}
+
+.navbar-courier .navbar-tool-center {
+  gap: 0.35rem;
+}
+
+.navbar-courier .staff-menu-toggle,
+.navbar-courier .nav-home-btn {
+  padding: 0.25rem 0.4rem;
+}
+
+.courier-page .tool-page-inner {
+  width: 100%;
+  max-width: none;
+  gap: 0.35rem;
+  padding: 0.5rem;
+}
+
+.courier-page .courier-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.courier-page .section-label {
+  margin: 0 0 0.15rem;
+  font-size: 0.65rem;
+}
+
+.courier-page .section-title {
+  margin: 0;
+  font-size: clamp(1.05rem, 3.8vw, 1.35rem);
+}
+
+.courier-page h2,
+.courier-page p {
+  margin-top: 0;
+  margin-bottom: 0.25rem;
+}
+
+.courier-page .courier-availability {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+}
+
+.courier-page .courier-availability input {
+  margin: 0;
+}
+
+.courier-page .courier-orders-list,
+.courier-page .courier-conversations-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.courier-page .courier-orders-list li,
+.courier-page .courier-conversations-list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.courier-page button {
+  min-height: 32px;
+  padding: 0.25rem 0.45rem;
+}
+
+.courier-page .courier-order-details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.courier-page .courier-order-details h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.courier-page .courier-recipient-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.courier-page .conversation-panel--compact {
+  min-height: 200px;
+  border-radius: 8px;
+}
+
+.courier-page .conversation-header {
+  gap: 0.35rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.courier-page .conversation-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.courier-page .conversation-subject {
+  gap: 0.2rem;
+  padding: 0.35rem 0.5rem 0;
+}
+
+.courier-page .conversation-messages {
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.courier-page .conversation-message {
+  padding: 0.35rem 0.45rem;
+  border-radius: 8px;
+}
+
+.courier-page .conversation-message-author {
+  margin-bottom: 0.15rem;
+}
+
+.courier-page .conversation-message time {
+  margin-top: 0.2rem;
+}
+
+.courier-page .conversation-error {
+  margin: 0.35rem 0.5rem 0;
+}
+
+.courier-page .conversation-compose {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.courier-page .conversation-compose textarea {
+  min-height: 40px;
+  padding: 0.35rem;
+}
+
+.courier-page .conversation-compose .btn-primary {
+  min-height: 32px;
+  padding: 0.25rem 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .courier-page .tool-page-inner {
+    padding: 0.35rem;
+  }
+
+  .courier-page .courier-orders-list li,
+  .courier-page .courier-conversations-list li {
+    gap: 0.2rem;
+    padding: 0.2rem;
+  }
+}
+
+@media (max-width: 768px) {
   .language-select {
     font-size: 0.8rem;
     padding: 0.24rem 0.4rem;

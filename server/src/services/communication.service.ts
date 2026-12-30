@@ -78,11 +78,19 @@ export class CommunicationService {
 
             const fromCustomer =
                 message.senderId === conversation.customerUserId;
+            const isCourierSender = Boolean(
+                await ctx.prisma.courier.findUnique({
+                    where: { userId: message.senderId },
+                    select: { id: true },
+                })
+            );
             const destination = fromCustomer
                 ? conversation.orderId
                     ? `/tool/Orders/${encodeURIComponent(conversation.orderId)}`
                     : `/tool/Conversations/${encodeURIComponent(conversation.id)}`
-                : `/customer/Conversations/${encodeURIComponent(conversation.id)}`;
+                : isCourierSender && conversation.orderId
+                  ? `/tool/Orders/${encodeURIComponent(conversation.orderId)}`
+                  : `/customer/Conversations/${encodeURIComponent(conversation.id)}`;
             const sender = fromCustomer
                 ? conversation.customer
                 : await ctx.prisma.user.findFirst({
@@ -100,13 +108,22 @@ export class CommunicationService {
                 throw new Error('Message sender was not found');
             }
 
-            const recipients = fromCustomer
-                ? await this.getStaffNotificationRecipients(
-                      ctx,
-                      conversation.locationId,
-                      conversation.location.companyId
-                  )
-                : [conversation.customer];
+            const recipients = isCourierSender
+                ? [
+                      conversation.customer,
+                      ...(await this.getStaffNotificationRecipients(
+                          ctx,
+                          conversation.locationId,
+                          conversation.location.companyId
+                      )),
+                  ]
+                : fromCustomer
+                  ? await this.getStaffNotificationRecipients(
+                        ctx,
+                        conversation.locationId,
+                        conversation.location.companyId
+                    )
+                  : [conversation.customer];
             if (recipients.length === 0) {
                 console.error(
                     `No staff notification recipients for conversation ${conversationId}`
@@ -361,7 +378,18 @@ export class CommunicationService {
         if (!conversation) throw new Error('Conversation not found');
 
         const isCustomer = conversation.customerUserId === userId;
-        if (!isCustomer) {
+        const isCourier = await ctx.prisma.courier.findUnique({
+            where: { userId },
+            select: { id: true },
+        });
+        const isAssignedCourier =
+            isCourier &&
+            conversation.orderId &&
+            (await ctx.prisma.order.findFirst({
+                where: { id: conversation.orderId, courierId: isCourier.id },
+                select: { id: true },
+            }));
+        if (!isCustomer && !isAssignedCourier) {
             await this.requireLocationRole(
                 ctx,
                 conversation.locationId,
@@ -373,7 +401,9 @@ export class CommunicationService {
             conversation,
             role: isCustomer
                 ? PrismaConversationParticipantRole.CUSTOMER
-                : PrismaConversationParticipantRole.STAFF,
+                : isAssignedCourier
+                  ? PrismaConversationParticipantRole.COURIER
+                  : PrismaConversationParticipantRole.STAFF,
         };
     }
 
@@ -402,6 +432,34 @@ export class CommunicationService {
                                     name: true,
                                     fullName: true,
                                 },
+                            },
+                        },
+                    },
+                },
+                orderBy: { lastMessageAt: 'desc' },
+            });
+        }
+        const courier = await ctx.prisma.courier.findUnique({
+            where: { userId },
+            select: { id: true },
+        });
+        if (courier) {
+            return ctx.prisma.conversation.findMany({
+                where: {
+                    ...(status ? { status } : {}),
+                    order: { courierId: courier.id },
+                },
+                include: {
+                    location: true,
+                    customer: {
+                        select: { id: true, name: true, fullName: true },
+                    },
+                    order: true,
+                    product: { select: { id: true, name: true } },
+                    participants: {
+                        include: {
+                            user: {
+                                select: { id: true, name: true, fullName: true },
                             },
                         },
                     },
@@ -441,7 +499,20 @@ export class CommunicationService {
             select: { id: true, locationId: true },
         });
         if (!order) throw new Error('Order not found');
-        await this.requireLocationRole(ctx, order.locationId, STAFF_ROLES);
+        const userId = await this.requireUser(ctx);
+        const courier = await ctx.prisma.courier.findUnique({
+            where: { userId },
+            select: { id: true },
+        });
+        const assigned = courier
+            ? await ctx.prisma.order.findFirst({
+                  where: { id: orderId, courierId: courier.id },
+                  select: { id: true },
+              })
+            : null;
+        if (!assigned) {
+            await this.requireLocationRole(ctx, order.locationId, STAFF_ROLES);
+        }
         return ctx.prisma.conversation.findMany({
             where: { orderId },
             include: {
