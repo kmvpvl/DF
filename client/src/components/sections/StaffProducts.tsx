@@ -51,6 +51,13 @@ const PROCESS_MAPS_QUERY = `
     processMaps(productId: $productId) {
       id
       name
+      variantId
+      variant {
+        id
+        label ${MLSTRING_FIELDS}
+        weight
+        weightUnit
+      }
       outcome
       rateOfLoss
       VAT
@@ -289,6 +296,13 @@ interface IngredientData {
 interface ProcessMapData {
   id: string;
   name: string;
+  variantId: string | null;
+  variant: {
+    id: string;
+    label: IMLString;
+    weight: number;
+    weightUnit: string;
+  } | null;
   outcome: number;
   rateOfLoss: number;
   VAT: number;
@@ -301,6 +315,7 @@ interface ProcessMapData {
 }
 
 interface ProcessMapPanelForm {
+  variantId: string;
   name: string;
   outcome: string;
   rateOfLoss: string;
@@ -463,6 +478,7 @@ const INITIAL_FORM: StaffProductForm = {
 };
 
 const INITIAL_PROCESS_MAP_PANEL_FORM: ProcessMapPanelForm = {
+  variantId: '',
   name: '',
   outcome: '',
   rateOfLoss: '0',
@@ -1599,15 +1615,22 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
   };
 
   private openCreateProcessMap = () => {
+    const firstVariant = this.state.editingProduct?.variants[0];
     this.setState({
       processMapPanel: 'create',
       processMapEditingId: null,
       processMapPanelForm: {
         ...INITIAL_PROCESS_MAP_PANEL_FORM,
+        variantId: firstVariant?.id ?? '',
         marginalCoefficient: this.state.processMapPanelForm.marginalCoefficient,
         containerCost: this.state.processMapPanelForm.containerCost,
         productVat: this.state.processMapPanelForm.productVat,
-        productWeight: this.state.processMapPanelForm.productWeight,
+        productWeight: firstVariant
+          ? String(firstVariant.weight)
+          : this.state.processMapPanelForm.productWeight,
+        outcomeUnit:
+          firstVariant?.weightUnit ??
+          INITIAL_PROCESS_MAP_PANEL_FORM.outcomeUnit,
       },
       processMapCostResult: null,
     });
@@ -1622,6 +1645,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
         processMapPanel: 'edit',
         processMapEditingId: processMapId,
         processMapPanelForm: {
+          variantId: pm.variantId ?? '',
           name: pm.name,
           outcome: String(pm.outcome),
           rateOfLoss: String(pm.rateOfLoss),
@@ -1669,6 +1693,35 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
     }
   };
 
+  private selectProcessMapVariant = (variantId: string) => {
+    const variant =
+      this.state.editingProduct?.variants.find(
+        (candidate) => candidate.id === variantId
+      ) ??
+      this.state.processMaps.find(
+        (processMap) =>
+          processMap.id === this.state.processMapEditingId &&
+          processMap.variant?.id === variantId
+      )?.variant;
+    if (!variant) return;
+
+    this.setState(
+      (prev) => ({
+        processMapPanelForm: {
+          ...prev.processMapPanelForm,
+          variantId,
+          productWeight: String(variant.weight),
+          outcomeUnit: variant.weightUnit,
+        },
+        processMapCostResult: null,
+      }),
+      () => {
+        this.triggerAutoProcessMapCostCalculation();
+        this.triggerProductTableAutoCostCalculation();
+      }
+    );
+  };
+
   private closeProcessMapPanel = () => {
     this.setState({
       processMapPanel: 'none',
@@ -1692,6 +1745,10 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       processMapEditingId,
     } = this.state;
     if (!editingProduct) return;
+    if (!processMapPanelForm.variantId) {
+      this.setState({ error: 'Choose a product variant.' });
+      return;
+    }
     if (!processMapPanelForm.name.trim()) {
       this.setState({ error: 'Process map name is required.' });
       return;
@@ -1743,7 +1800,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       if (processMapPanel === 'create') {
         await this.gql(CREATE_PROCESS_MAP_MUTATION, {
           input: {
-            productId: editingProduct.id,
+            variantId: processMapPanelForm.variantId,
             name: processMapPanelForm.name.trim(),
             outcome,
             rateOfLoss,
@@ -1778,6 +1835,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
         await this.gql(UPDATE_PROCESS_MAP_MUTATION, {
           id: processMapEditingId,
           input: {
+            variantId: processMapPanelForm.variantId,
             name: processMapPanelForm.name.trim(),
             outcome,
             rateOfLoss,
@@ -2247,6 +2305,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       processMapAutoCostWeights,
       processMapAutoCostUnits,
       processMapPanel,
+      processMapEditingId,
       processMapPanelForm,
       processMapSaving,
       processMapCostCalculating,
@@ -2261,6 +2320,14 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       form,
     } = this.state;
     const outcomeUnitLabel = processMapPanelForm.outcomeUnit.trim() || 'unit';
+    const processMapVariant =
+      processMapEditingId != null
+        ? processMaps.find((pm) => pm.id === processMapEditingId)?.variant
+        : undefined;
+    const productVariants = editingProduct?.variants ?? [];
+    const hasCurrentVariant =
+      processMapVariant != null &&
+      productVariants.some((variant) => variant.id === processMapVariant.id);
 
     return (
       <div className="cleaning-journal">
@@ -2790,6 +2857,38 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                           alignItems: 'end',
                         }}
                       >
+                        <label className="cj-label" style={{ margin: 0 }}>
+                          Product variant
+                          <select
+                            className="cj-input batch-input-wide"
+                            value={processMapPanelForm.variantId}
+                            onChange={(event) =>
+                              this.selectProcessMapVariant(event.target.value)
+                            }
+                          >
+                            <option value="">Select variant</option>
+                            {productVariants.map((variant, index) => (
+                              <option
+                                key={variant.id ?? index}
+                                value={variant.id ?? ''}
+                              >
+                                {this.toString(variant.label) ||
+                                  variant.id}{' '}
+                                —{' '}
+                                {variant.weight} {variant.weightUnit}
+                              </option>
+                            ))}
+                            {processMapVariant && !hasCurrentVariant && (
+                              <option value={processMapVariant.id}>
+                                {this.toString(processMapVariant.label) ||
+                                  processMapVariant.id}{' '}
+                                — {processMapVariant.weight}{' '}
+                                {processMapVariant.weightUnit}
+                              </option>
+                            )}
+                          </select>
+                        </label>
+
                         <label className="cj-label" style={{ margin: 0 }}>
                           Name
                           <input

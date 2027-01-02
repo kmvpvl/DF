@@ -26,7 +26,6 @@ export interface BatchNumberPreview {
     numberStr: string;
 }
 
-
 export interface CreateCertificateInput {
     batchId: string;
     extraCertificateData?: string;
@@ -57,7 +56,7 @@ export interface IngredientInput {
 }
 
 export interface CreateProcessMapInput {
-    productId: string;
+    variantId: string;
     name: string;
     outcome: number;
     rateOfLoss?: number;
@@ -71,6 +70,7 @@ export interface CreateProcessMapInput {
 }
 
 export interface UpdateProcessMapInput {
+    variantId?: string;
     name?: string;
     outcome?: number;
     rateOfLoss?: number;

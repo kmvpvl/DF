@@ -1736,6 +1736,16 @@ const resolvers = {
             new Date(storageCondition.updatedAt).toISOString(),
     },
     ProcessMap: {
+        variant: (processMap: {
+            variant?: unknown;
+            variantId?: string | null;
+        }) => {
+            if (processMap.variant !== undefined) return processMap.variant;
+            if (!processMap.variantId) return null;
+            return prisma.productVariant.findUnique({
+                where: { id: processMap.variantId },
+            });
+        },
         createdAt: (pm: { createdAt: Date | string }) =>
             new Date(pm.createdAt).toISOString(),
         updatedAt: (pm: { updatedAt: Date | string }) =>

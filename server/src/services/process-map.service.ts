@@ -8,11 +8,23 @@ import { authorize } from '../utils/auth.js';
 import { CreateProcessMapInput, UpdateProcessMapInput } from '@df/types/batch';
 
 export class ProcessMapService {
+    private static async assertVariantBelongsToCompany(
+        variantId: string,
+        companyId: string
+    ) {
+        const variant = await prisma.productVariant.findFirst({
+            where: { id: variantId, product: { companyId } },
+            select: { id: true },
+        });
+        if (!variant) throw new Error('Product variant not found');
+    }
+
     static async getAll(productId: string, ctx: GraphQLContext) {
         await authorize(ctx, Role.EMPLOYEE);
         return await prisma.processMap.findMany({
-            where: { productId },
+            where: { variant: { productId } },
             include: {
+                variant: true,
                 parameters: true,
                 ingredients: { include: { product: true, material: true } },
             },
@@ -22,6 +34,10 @@ export class ProcessMapService {
 
     static async create(input: CreateProcessMapInput, ctx: GraphQLContext) {
         await authorize(ctx, Role.MANAGER);
+        await this.assertVariantBelongsToCompany(
+            input.variantId,
+            ctx.companyId!
+        );
 
         // Валидация
         if (!input.name.trim()) throw new Error('Process map name is required');
@@ -51,7 +67,7 @@ export class ProcessMapService {
                 dose: input.dose ?? 100.0,
                 marginalCoefficient: input.marginalCoefficient ?? 2.01,
                 outcomeUnit: input.outcomeUnit ?? 'g',
-                product: { connect: { id: input.productId } },
+                variant: { connect: { id: input.variantId } },
                 parameters: input.parameters?.length
                     ? {
                           create: input.parameters.map((p) => ({
@@ -84,6 +100,7 @@ export class ProcessMapService {
                     : undefined,
             },
             include: {
+                variant: true,
                 parameters: true,
                 ingredients: { include: { product: true, material: true } },
             },
@@ -96,6 +113,12 @@ export class ProcessMapService {
         ctx: GraphQLContext
     ) {
         await authorize(ctx, Role.MANAGER);
+        if (input.variantId !== undefined) {
+            await this.assertVariantBelongsToCompany(
+                input.variantId,
+                ctx.companyId!
+            );
+        }
 
         // Удаляем старые связанные данные перед обновлением
         await prisma.$transaction([
@@ -125,6 +148,9 @@ export class ProcessMapService {
                     : {}),
                 ...(input.outcomeUnit !== undefined
                     ? { outcomeUnit: input.outcomeUnit }
+                    : {}),
+                ...(input.variantId !== undefined
+                    ? { variant: { connect: { id: input.variantId } } }
                     : {}),
                 parameters: input.parameters
                     ? {
@@ -158,6 +184,7 @@ export class ProcessMapService {
                     : undefined,
             },
             include: {
+                variant: true,
                 parameters: true,
                 ingredients: { include: { product: true, material: true } },
             },

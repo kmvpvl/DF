@@ -624,7 +624,8 @@ type ProcessMap {
     containerCost: Float!
     dose: Float!
     marginalCoefficient: Float!
-    productId: ID!
+    variantId: ID
+    variant: ProductVariant
     parameters: [ProcessParameter!]!
     ingredients: [Ingredient!]!
     createdAt: String!
@@ -1047,7 +1048,7 @@ input IngredientInput {
 }
 
 input CreateProcessMapInput {
-    productId: ID!
+    variantId: ID!
     name: String!
     outcome: Float!
     rateOfLoss: Float
@@ -1061,6 +1062,7 @@ input CreateProcessMapInput {
 }
 
 input UpdateProcessMapInput {
+    variantId: ID
     name: String
     outcome: Float
     rateOfLoss: Float

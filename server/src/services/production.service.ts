@@ -138,10 +138,20 @@ export class ProductionService {
             ? await prisma.processMap.findFirst({
                   where: {
                       id: defaultProcessMapId,
-                      productId: input.productId,
+                      ...(input.variantId
+                          ? { variantId: input.variantId }
+                          : { variant: { productId: input.productId } }),
                   },
               })
             : null;
+        const matchingProcessMap =
+            defaultMap ??
+            (input.variantId
+                ? await prisma.processMap.findFirst({
+                      where: { variantId: input.variantId },
+                      orderBy: { name: 'asc' },
+                  })
+                : null);
         let dueAt = input.dueAt ? new Date(input.dueAt) : null;
         if (!dueAt) {
             const reorder = await prisma.reorderPoint.findFirst({
@@ -172,7 +182,9 @@ export class ProductionService {
                 locationId: ctx.locationId,
                 destinationLocationId,
                 processMapName:
-                    input.processMapName?.trim() || defaultMap?.name || null,
+                    input.processMapName?.trim() ||
+                    matchingProcessMap?.name ||
+                    null,
                 notes: input.notes?.trim() || null,
                 dueAt,
             },
@@ -611,9 +623,22 @@ export class ProductionService {
         const processMapId = mainProcessMapIds[productId];
         const processMap = processMapId
             ? await prisma.processMap.findFirst({
-                  where: { id: processMapId, productId },
+                  where: {
+                      id: processMapId,
+                      ...(variantId
+                          ? { variantId }
+                          : { variant: { productId } }),
+                  },
               })
             : null;
+        const matchingProcessMap =
+            processMap ??
+            (variantId
+                ? await prisma.processMap.findFirst({
+                      where: { variantId },
+                      orderBy: { name: 'asc' },
+                  })
+                : null);
 
         const dueAt =
             reorderPoint.leadTimeHours != null
@@ -632,7 +657,7 @@ export class ProductionService {
                 plannedQuantity: requiredQuantity,
                 locationId: productionLocationId,
                 destinationLocationId: locationId,
-                processMapName: processMap?.name || null,
+                processMapName: matchingProcessMap?.name || null,
                 dueAt,
             },
         });
