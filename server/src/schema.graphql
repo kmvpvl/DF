@@ -279,6 +279,7 @@ input CreateProductionOrderInput {
     productId: ID!
     variantId: ID
     variantLabel: String!
+    processMapId: ID
     plannedQuantity: Float
     destinationLocationId: ID
     processMapName: String

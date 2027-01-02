@@ -144,6 +144,7 @@ const PRODUCT_PROCESS_MAPS_FOR_COST_QUERY = `
   query($productId: ID!) {
     processMaps(productId: $productId) {
       id
+      variantId
       outcome
       outcomeUnit
       rateOfLoss
@@ -350,6 +351,7 @@ interface CostCalculationResult {
 
 interface ProcessMapForCost {
   id: string;
+  variantId: string | null;
   outcome: number;
   outcomeUnit: string;
   rateOfLoss: number;
@@ -417,11 +419,6 @@ interface IStaffProductsState extends IProtoState {
   products: StaffProductData[];
   materials: MaterialOption[];
   chapters: IChapter[];
-  productAutoCostLoading: boolean;
-  productAutoCosts: Record<string, number | null>;
-  productAutoCostMarginals: Record<string, number | null>;
-  productAutoCostWeights: Record<string, number | null>;
-  productAutoCostUnits: Record<string, string | null>;
   productIngredientOutcomeUnits: Record<string, string>;
   processMaps: ProcessMapData[];
   processMapLoading: boolean;
@@ -504,16 +501,11 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
   private productMarginalCoefficientById: Record<string, number> = {};
   private productWeightById: Record<string, number> = {};
   private productVatById: Record<string, number> = {};
-  private productMainProcessMapById: Record<string, string> = {};
+  private mainProcessMapByVariantId: Record<string, string> = {};
   state: IStaffProductsState = {
     products: [],
     materials: [],
     chapters: [],
-    productAutoCostLoading: false,
-    productAutoCosts: {},
-    productAutoCostMarginals: {},
-    productAutoCostWeights: {},
-    productAutoCostUnits: {},
     productIngredientOutcomeUnits: {},
     processMaps: [],
     processMapLoading: false,
@@ -594,7 +586,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
           .map(([productId, value]) => [productId, Number(value)] as const)
           .filter((entry) => Number.isFinite(entry[1]) && entry[1] >= 0)
       );
-      this.productMainProcessMapById = Object.fromEntries(
+      this.mainProcessMapByVariantId = Object.fromEntries(
         Object.entries(productMainProcessMaps)
           .map(
             ([productId, processMapId]) =>
@@ -712,34 +704,41 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
   };
 
   private getMainProcessMapForProduct = (
-    productId: string,
     processMaps: ProcessMapForCost[]
   ): ProcessMapForCost | null => {
     if (processMaps.length === 0) {
       return null;
     }
 
-    const configuredMainId = this.productMainProcessMapById[productId];
-    if (configuredMainId) {
-      const configuredMain = processMaps.find(
-        (pm) => pm.id === configuredMainId
-      );
-      if (configuredMain) {
-        return configuredMain;
-      }
-    }
-
-    return processMaps[0] ?? null;
+    return (
+      processMaps.find(
+        (pm) =>
+          pm.variantId != null &&
+          this.mainProcessMapByVariantId[pm.variantId] === pm.id
+      ) ??
+      processMaps[0] ??
+      null
+    );
   };
 
-  private setMainProcessMapForProduct = async (
+  private setMainProcessMapForVariant = async (
     productId: string,
+    variantId: string,
     processMapId: string
   ) => {
-    this.productMainProcessMapById = {
-      ...this.productMainProcessMapById,
-      [productId]: processMapId,
-    };
+    const nextMainMaps = { ...this.mainProcessMapByVariantId };
+    const legacyMainMapId = nextMainMaps[productId];
+    if (legacyMainMapId) {
+      const legacyMap = this.state.processMaps.find(
+        (pm) => pm.id === legacyMainMapId
+      );
+      if (legacyMap?.variantId && !nextMainMaps[legacyMap.variantId]) {
+        nextMainMaps[legacyMap.variantId] = legacyMainMapId;
+      }
+      delete nextMainMaps[productId];
+    }
+    nextMainMaps[variantId] = processMapId;
+    this.mainProcessMapByVariantId = nextMainMaps;
     const maps = this.processMapsForCostCache.get(productId);
     const selectedMain = maps?.find((pm) => pm.id === processMapId);
     if (selectedMain?.outcomeUnit?.trim()) {
@@ -751,16 +750,12 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       }));
     }
 
-    // Force immediate UI refresh for "main" badge/button state.
     this.setState({ error: null });
-    this.triggerProductTableAutoCostCalculation();
 
     try {
       await this.gql(UPDATE_COST_SETTINGS_MUTATION, {
         input: {
-          productMainProcessMaps: JSON.stringify(
-            this.productMainProcessMapById
-          ),
+          productMainProcessMaps: JSON.stringify(this.mainProcessMapByVariantId),
         },
       });
     } catch (error) {
@@ -795,7 +790,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
         );
       }
 
-      const selectedMap = this.getMainProcessMapForProduct(productId, maps);
+      const selectedMap = this.getMainProcessMapForProduct(maps);
       if (!selectedMap) {
         throw new Error(
           'Referenced product has no process map for cost calculation.'
@@ -1189,161 +1184,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
     }
   };
 
-  private calculateProductTableAutoCosts = async (
-    products: StaffProductData[]
-  ) => {
-    if (products.length === 0) {
-      this.setState({
-        productAutoCostLoading: false,
-        productAutoCosts: {},
-        productAutoCostMarginals: {},
-        productAutoCostWeights: {},
-        productAutoCostUnits: {},
-      });
-      return;
-    }
-
-    const settings = this.getParsedCostSettings();
-    if (!settings) {
-      this.setState({
-        productAutoCostLoading: false,
-        productAutoCosts: {},
-        productAutoCostMarginals: {},
-        productAutoCostWeights: {},
-        productAutoCostUnits: {},
-      });
-      return;
-    }
-
-    this.setState({ productAutoCostLoading: true });
-    this.productUnitPriceCache.clear();
-    this.processMapsForCostCache.clear();
-
-    try {
-      const pairs = await Promise.all(
-        products.map(async (product) => {
-          const maps = await this.loadProcessMapsForCost(product.id);
-          const selectedMap = this.getMainProcessMapForProduct(
-            product.id,
-            maps
-          );
-          if (!selectedMap) {
-            return [product.id, null, null, null, null] as const;
-          }
-
-          const productMarginalCoefficient =
-            Number.isFinite(Number(selectedMap.marginalCoefficient)) &&
-            Number(selectedMap.marginalCoefficient) > 0
-              ? Number(selectedMap.marginalCoefficient)
-              : settings.marginalCoefficient;
-          const productContainerCost =
-            Number.isFinite(Number(selectedMap.containerCost)) &&
-            Number(selectedMap.containerCost) >= 0
-              ? Number(selectedMap.containerCost)
-              : settings.containerCost;
-          const productVat =
-            Number.isFinite(Number(selectedMap.VAT)) &&
-            Number(selectedMap.VAT) >= 0
-              ? Number(selectedMap.VAT)
-              : settings.productVat;
-          const productWeight =
-            Number.isFinite(Number(selectedMap.dose)) &&
-            Number(selectedMap.dose) >= 0
-              ? Number(selectedMap.dose)
-              : settings.productWeight;
-
-          const outcome = Number(selectedMap.outcome);
-          if (!Number.isFinite(outcome) || outcome <= 0) {
-            return [product.id, null, null, null, null] as const;
-          }
-
-          const productRateOfLoss =
-            Number.isFinite(Number(selectedMap.rateOfLoss)) &&
-            Number(selectedMap.rateOfLoss) >= 0 &&
-            Number(selectedMap.rateOfLoss) < 100
-              ? Number(selectedMap.rateOfLoss)
-              : 0;
-
-          let ingredientsTotal = 0;
-          for (const ingredient of selectedMap.ingredients) {
-            const amount = Number(ingredient.amount);
-            if (!Number.isFinite(amount) || amount <= 0) {
-              continue;
-            }
-
-            if (ingredient.material) {
-              ingredientsTotal +=
-                this.getMaterialUnitPriceWithoutVat(ingredient.material) *
-                amount;
-              continue;
-            }
-
-            if (ingredient.product?.id) {
-              const unitPriceWithoutVat =
-                await this.computeProductUnitPriceWithoutVat(
-                  ingredient.product.id,
-                  productMarginalCoefficient,
-                  new Set<string>(),
-                  false
-                );
-              ingredientsTotal += unitPriceWithoutVat * amount;
-            }
-          }
-
-          const effectiveOutcome = outcome * (1 - productRateOfLoss / 100);
-          if (!Number.isFinite(effectiveOutcome) || effectiveOutcome <= 0) {
-            return [product.id, null, null, null, null] as const;
-          }
-
-          const costPerGramWithoutVat =
-            (ingredientsTotal * productMarginalCoefficient) / effectiveOutcome;
-          const weightedCostWithoutVat = costPerGramWithoutVat * productWeight;
-          const totalCostWithVat =
-            weightedCostWithoutVat * (1 + productVat / 100) +
-            productContainerCost;
-
-          const resolvedUnit = selectedMap.outcomeUnit.trim() || null;
-          return [
-            product.id,
-            totalCostWithVat,
-            productWeight,
-            resolvedUnit,
-            productMarginalCoefficient,
-          ] as const;
-        })
-      );
-
-      this.setState({
-        productAutoCostLoading: false,
-        productAutoCosts: Object.fromEntries(
-          pairs.map(([productId, total]) => [productId, total])
-        ),
-        productAutoCostMarginals: Object.fromEntries(
-          pairs.map(([productId, , , , marginal]) => [productId, marginal])
-        ),
-
-        productAutoCostWeights: Object.fromEntries(
-          pairs.map(([productId, , productWeight]) => [
-            productId,
-            productWeight ?? null,
-          ])
-        ) as Record<string, number | null>,
-        productAutoCostUnits: Object.fromEntries(
-          pairs.map(([productId, , , unit]) => [productId, unit])
-        ) as Record<string, string | null>,
-      });
-    } catch {
-      this.setState({
-        productAutoCostLoading: false,
-        productAutoCostUnits: {},
-      });
-    }
-  };
-
-  private triggerProductTableAutoCostCalculation = () => {
-    void this.calculateProductTableAutoCosts(this.state.products);
-  };
-
   private formatAutoCostWeight = (weight: number | null): string => {
     if (weight === null || !Number.isFinite(weight)) {
       return '0';
@@ -1375,9 +1215,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
           chapters: [...data.chapters].sort(
             (a, b) => a.sortOrder - b.sortOrder
           ),
-        },
-        () => {
-          this.triggerProductTableAutoCostCalculation();
         }
       );
     } catch (error) {
@@ -1679,7 +1516,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       .map((ing) => ing.product!.id);
     for (const productId of productIngredientIds) {
       void this.loadProcessMapsForCost(productId).then((maps) => {
-        const main = this.getMainProcessMapForProduct(productId, maps);
+        const main = this.getMainProcessMapForProduct(maps);
         const outcomeUnit = main?.outcomeUnit?.trim() ?? '';
         if (outcomeUnit) {
           this.setState((prev) => ({
@@ -1717,7 +1554,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       }),
       () => {
         this.triggerAutoProcessMapCostCalculation();
-        this.triggerProductTableAutoCostCalculation();
       }
     );
   };
@@ -1980,7 +1816,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
             if (field === 'productId' && val) {
               void this.loadProcessMapsForCost(val)
                 .then((maps) => {
-                  const main = this.getMainProcessMapForProduct(val, maps);
+                  const main = this.getMainProcessMapForProduct(maps);
                   const outcomeUnit = main?.outcomeUnit?.trim() ?? '';
                   if (!outcomeUnit) {
                     return;
@@ -2031,10 +1867,19 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
       return;
     }
 
-    const mainProcessMapId = this.productMainProcessMapById[editingProduct.id];
-    const mainProcessMap = mainProcessMapId
-      ? processMaps.find((pm) => pm.id === mainProcessMapId)
-      : processMaps[0];
+    const selectedVariantId = this.state.processMapPanelForm.variantId;
+    const mainProcessMap =
+      processMaps.find(
+        (pm) =>
+          pm.variantId === selectedVariantId &&
+          this.mainProcessMapByVariantId[selectedVariantId] === pm.id
+      ) ??
+      processMaps.find(
+        (pm) =>
+          pm.variantId != null &&
+          this.mainProcessMapByVariantId[pm.variantId] === pm.id
+      ) ??
+      processMaps[0];
 
     if (!mainProcessMap) {
       this.setState({
@@ -2185,9 +2030,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                   .localeCompare(this.toString(b.name))
               ),
           }),
-          () => {
-            this.triggerProductTableAutoCostCalculation();
-          }
         );
       } else {
         const data = await this.gql<{ createProduct: StaffProductData }>(
@@ -2207,9 +2049,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                 .localeCompare(new MLString(b.name).toString())
             ),
           }),
-          () => {
-            this.triggerProductTableAutoCostCalculation();
-          }
         );
       }
     } catch (error) {
@@ -2280,9 +2119,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                 .localeCompare(this.toString(b.name))
             ),
         }),
-        () => {
-          //this.triggerProductTableAutoCostCalculation();
-        }
       );
     } catch (error) {
       this.setState({ saving: false, error: String(error) });
@@ -2293,11 +2129,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
     const {
       products,
       materials,
-      productAutoCostLoading,
-      productAutoCosts,
-      productAutoCostMarginals,
-      productAutoCostWeights,
-      productAutoCostUnits,
       processMaps,
       processMapLoading,
       processMapAutoCostLoading,
@@ -2736,13 +2567,12 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                     ) : (
                       processMaps.map((pm) => {
                         const isMainProcessMap =
-                          (editingProduct
-                            ? this.productMainProcessMapById[editingProduct.id]
-                            : undefined) === pm.id ||
-                          (!editingProduct ||
-                          !this.productMainProcessMapById[editingProduct.id]
-                            ? processMaps[0]?.id === pm.id
-                            : false);
+                          pm.variantId != null &&
+                          (this.mainProcessMapByVariantId[pm.variantId] ===
+                            pm.id ||
+                            (editingProduct != null &&
+                              this.mainProcessMapByVariantId[editingProduct.id] ===
+                                pm.id));
 
                         return (
                           <div
@@ -2757,7 +2587,11 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                             }}
                           >
                             <span>
-                              <strong>{pm.name}</strong> (outcome: {pm.outcome})
+                              <strong>{pm.name}</strong> —{' '}
+                              {pm.variant
+                                ? this.toString(pm.variant.label)
+                                : 'No variant'}{' '}
+                              (outcome: {pm.outcome})
                               {processMapAutoCostLoading ? (
                                 <span
                                   style={{
@@ -2804,20 +2638,25 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                               <button
                                 type="button"
                                 className="cj-btn-sm"
-                                disabled={isMainProcessMap || !editingProduct}
+                                disabled={
+                                  isMainProcessMap ||
+                                  !editingProduct ||
+                                  !pm.variantId
+                                }
                                 onClick={() => {
-                                  if (!editingProduct) {
+                                  if (!editingProduct || !pm.variantId) {
                                     return;
                                   }
-                                  void this.setMainProcessMapForProduct(
+                                  void this.setMainProcessMapForVariant(
                                     editingProduct.id,
+                                    pm.variantId,
                                     pm.id
                                   );
                                 }}
                               >
                                 {isMainProcessMap
-                                  ? 'Main for auto cost'
-                                  : 'Set as main'}
+                                  ? 'Default for variant'
+                                  : 'Set as default'}
                               </button>
                               <button
                                 type="button"
@@ -2986,7 +2825,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                 },
                                 () => {
                                   this.triggerAutoProcessMapCostCalculation();
-                                  this.triggerProductTableAutoCostCalculation();
                                 }
                               )
                             }
@@ -3012,7 +2850,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                 },
                                 () => {
                                   this.triggerAutoProcessMapCostCalculation();
-                                  this.triggerProductTableAutoCostCalculation();
                                 }
                               )
                             }
@@ -3038,7 +2875,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                 },
                                 () => {
                                   this.triggerAutoProcessMapCostCalculation();
-                                  this.triggerProductTableAutoCostCalculation();
                                 }
                               )
                             }
@@ -3064,7 +2900,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                 },
                                 () => {
                                   this.triggerAutoProcessMapCostCalculation();
-                                  this.triggerProductTableAutoCostCalculation();
                                 }
                               )
                             }
@@ -3091,7 +2926,6 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                                 },
                                 () => {
                                   this.triggerAutoProcessMapCostCalculation();
-                                  this.triggerProductTableAutoCostCalculation();
                                 }
                               )
                             }
@@ -3444,14 +3278,13 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                   <th>Fat</th>
                   <th>Protein</th>
                   <th>Carbs</th>
-                  <th>Auto cost</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="cj-empty">
+                    <td colSpan={7} className="cj-empty">
                       No product records yet.
                     </td>
                   </tr>
@@ -3471,23 +3304,12 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                         </div>
                       </td>
                       <td>
-                        {productAutoCostLoading
-                          ? '...'
-                          : productAutoCostMarginals[product.id] != null
-                            ? productAutoCostMarginals[product.id]
-                            : '-'}
+                        {this.productMarginalCoefficientById[product.id] ?? '-'}
                       </td>
                       <td>{product.caloriesKcal}</td>
                       <td>{product.fatGrams}</td>
                       <td>{product.proteinGrams}</td>
                       <td>{product.carbohydratesGrams}</td>
-                      <td>
-                        {productAutoCostLoading
-                          ? 'Calculating...'
-                          : productAutoCosts[product.id] != null
-                            ? `${this.toCurrency(productAutoCosts[product.id]!)} /${this.formatAutoCostWeight(productAutoCostWeights[product.id] ?? null)} ${productAutoCostUnits[product.id] ?? 'unit'}`
-                            : '-'}
-                      </td>
                       <td className="cj-row-actions">
                         <button
                           className="cj-btn-sm"

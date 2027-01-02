@@ -58,6 +58,7 @@ export interface CreateProductionOrderInput {
   productId: string;
   variantId?: string | null;
   variantLabel: string;
+  processMapId?: string | null;
   plannedQuantity?: number | null;
   destinationLocationId?: string | null;
   processMapName?: string | null;

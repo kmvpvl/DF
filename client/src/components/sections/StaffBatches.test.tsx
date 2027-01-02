@@ -58,7 +58,9 @@ describe('StaffBatches', () => {
                   variants: [],
                 },
               ],
+              chapters: [],
               storageConditions: [{ id: 'storage-1', name: 'Refrigerated' }],
+              costSettings: { productMainProcessMaps: '{}' },
               batches: [
                 {
                   id: 'batch-1',
@@ -127,5 +129,88 @@ describe('StaffBatches', () => {
     expect(screen.getByDisplayValue('5')).toBeInTheDocument();
     await screen.findByRole('option', { name: 'Standard recipe' });
     expect(screen.getAllByRole('combobox')[0]).toHaveValue('process-map-1');
+  });
+
+  it('selects the variant default process map and its outcome weight for a new batch', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test');
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const request = JSON.parse(String(init?.body)) as { query: string };
+        const data = request.query.includes('processMaps(')
+          ? {
+              processMaps: [
+                {
+                  id: 'map-default',
+                  name: 'Default recipe',
+                  variantId: 'variant-1',
+                  rateOfLoss: 0,
+                  outcome: 375,
+                  parameters: [],
+                  ingredients: [],
+                },
+                {
+                  id: 'map-other',
+                  name: 'Other recipe',
+                  variantId: 'variant-2',
+                  rateOfLoss: 0,
+                  outcome: 800,
+                  parameters: [],
+                  ingredients: [],
+                },
+              ],
+            }
+          : request.query.includes('nextBatchPreview')
+            ? { nextBatchPreview: { number: 1, numberStr: 'CC-1' } }
+            : {
+                products: [
+                  {
+                    id: 'product-1',
+                    name: { default: 'Cream cake', ts: {} },
+                    batchPrefix: 'CC',
+                    variants: [
+                      {
+                        id: 'variant-1',
+                        label: { default: 'Small', ts: {} },
+                        weight: 100,
+                        weightUnit: 'g',
+                      },
+                      {
+                        id: 'variant-2',
+                        label: { default: 'Large', ts: {} },
+                        weight: 500,
+                        weightUnit: 'g',
+                      },
+                    ],
+                    chapters: [],
+                  },
+                ],
+                chapters: [],
+                storageConditions: [],
+                batches: [],
+                costSettings: {
+                  productMainProcessMaps: JSON.stringify({
+                    'variant-1': 'map-default',
+                    'variant-2': 'map-other',
+                  }),
+                },
+              };
+
+        return { json: async () => ({ data }) } as Response;
+      }
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<StaffBatches />);
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add batch' }));
+    fireEvent.change(screen.getByLabelText('Product'), {
+      target: { value: 'product-1' },
+    });
+    await screen.findByRole('option', { name: 'Default recipe' });
+    fireEvent.change(screen.getByLabelText('Variant'), {
+      target: { value: 'variant-1' },
+    });
+
+    expect(screen.getByLabelText('Process map')).toHaveValue('map-default');
+    expect(screen.getByLabelText('Netto weight')).toHaveValue(375);
   });
 });

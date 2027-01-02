@@ -18,6 +18,16 @@ const QUERY = `
   }
 `;
 
+const PROCESS_MAPS_QUERY = `
+  query($productId: ID!) {
+    processMaps(productId: $productId) {
+      id
+      name
+      variantId
+    }
+  }
+`;
+
 const CREATE = `
   mutation($input: CreateProductionOrderInput!) {
     createProductionOrder(input: $input) { id }
@@ -50,8 +60,10 @@ interface State extends IProtoState {
   productId: string;
   variantId: string;
   variantLabel: string;
+  processMaps: { id: string; name: string; variantId: string | null }[];
+  processMapLoading: boolean;
+  processMapId: string;
   destinationLocationId: string;
-  processMapName: string;
   notes: string;
   dueAt: string;
   plannedQuantity: string;
@@ -79,8 +91,10 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
     productId: '',
     variantId: '',
     variantLabel: '',
+    processMaps: [],
+    processMapLoading: false,
+    processMapId: '',
     destinationLocationId: this.props.currentLocation || '',
-    processMapName: '',
     notes: '',
     dueAt: '',
     plannedQuantity: '',
@@ -118,10 +132,45 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
     }
   };
 
+  private loadProcessMaps = async (productId: string) => {
+    if (!productId) {
+      this.setState({ processMaps: [], processMapLoading: false });
+      return;
+    }
+    this.setState({ processMaps: [], processMapLoading: true });
+    try {
+      const data = await this.gql<{
+        processMaps: State['processMaps'];
+      }>(PROCESS_MAPS_QUERY, { productId });
+      if (this.state.productId === productId) {
+        this.setState({
+          processMaps: data.processMaps,
+          processMapLoading: false,
+        });
+      }
+    } catch (error) {
+      if (this.state.productId === productId) {
+        this.setState({
+          processMapLoading: false,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  };
+
   private create = async (event: FormEvent) => {
     event.preventDefault();
     if (!this.state.productId || !this.state.variantId) {
       this.setState({ error: this.ML('Choose a product and variant.') });
+      return;
+    }
+    const availableMaps = this.state.processMaps.filter(
+      (processMap) => processMap.variantId === this.state.variantId
+    );
+    if (availableMaps.length > 0 && !this.state.processMapId) {
+      this.setState({
+        error: this.ML('Choose a process map for this variant.'),
+      });
       return;
     }
     const plannedQuantity =
@@ -142,9 +191,9 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
           productId: this.state.productId,
           variantId: this.state.variantId,
           variantLabel: this.state.variantLabel,
+          processMapId: this.state.processMapId || null,
           plannedQuantity,
           destinationLocationId: this.state.destinationLocationId || null,
-          processMapName: this.state.processMapName || null,
           notes: this.state.notes || null,
           dueAt: this.state.dueAt || null,
         },
@@ -155,7 +204,8 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
         productId: '',
         variantId: '',
         variantLabel: '',
-        processMapName: '',
+        processMaps: [],
+        processMapId: '',
         notes: '',
         dueAt: '',
         plannedQuantity: '',
@@ -212,6 +262,9 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
   render() {
     const selectedProduct = this.state.products.find(
       (product) => product.id === this.state.productId
+    );
+    const processMapsForVariant = this.state.processMaps.filter(
+      (processMap) => processMap.variantId === this.state.variantId
     );
     const locations = this.props.companyInfo?.locations || [];
     const statuses = [
@@ -291,13 +344,15 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
               <span>{this.ML('Product')}</span>
               <select
                 value={this.state.productId}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const productId = event.target.value;
                   this.setState({
-                    productId: event.target.value,
+                    productId,
                     variantId: '',
                     variantLabel: '',
-                  })
-                }
+                    processMapId: '',
+                  }, () => void this.loadProcessMaps(productId));
+                }}
               >
                 <option value="">-</option>
                 {this.state.products
@@ -321,6 +376,7 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
                   );
                   this.setState({
                     variantId: event.target.value,
+                    processMapId: '',
                     variantLabel: variant
                       ? typeof variant.label === 'string'
                         ? variant.label
@@ -368,12 +424,27 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
             </label>
             <label>
               <span>{this.ML('Process map')}</span>
-              <input
-                value={this.state.processMapName}
-                onChange={(event) =>
-                  this.setState({ processMapName: event.target.value })
+              <select
+                value={this.state.processMapId}
+                disabled={
+                  this.state.processMapLoading || !this.state.variantId
                 }
-              />
+                required={processMapsForVariant.length > 0}
+                onChange={(event) =>
+                  this.setState({ processMapId: event.target.value })
+                }
+              >
+                <option value="">
+                  {this.state.processMapLoading
+                    ? this.ML('Loading...')
+                    : this.ML('Select process map')}
+                </option>
+                {processMapsForVariant.map((processMap) => (
+                  <option key={processMap.id} value={processMap.id}>
+                    {processMap.name}
+                  </option>
+                ))}
+              </select>
             </label>
             <label>
               <span>{this.ML('Due at')}</span>
@@ -397,7 +468,7 @@ export default class StaffProductionOrders extends Proto<IProtoProps, State> {
             <button
               className="primary-button"
               type="submit"
-              disabled={this.state.saving}
+              disabled={this.state.saving || this.state.processMapLoading}
             >
               {this.ML('Create')}
             </button>

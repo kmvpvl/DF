@@ -28,6 +28,9 @@ const INITIAL_QUERY = `
       id
       name
     }
+    costSettings {
+      productMainProcessMaps
+    }
     batches(fromDate: $fromDate, toDate: $toDate, productId: $productId) {
       id
       number
@@ -57,9 +60,6 @@ const INITIAL_QUERY = `
         }
       }
     }
-    costSettings {
-      productMainProcessMaps
-    }
   }
 `;
 
@@ -77,6 +77,7 @@ const PROCESS_MAPS_QUERY = `
     processMaps(productId: $productId) {
       id
       name
+      variantId
       rateOfLoss
       outcome
       parameters {
@@ -161,6 +162,7 @@ interface ProcessParameterData {
 interface ProcessMapData {
   id: string;
   name: string;
+  variantId: string | null;
   rateOfLoss: number;
   outcome: number;
   parameters: ProcessParameterData[];
@@ -197,6 +199,7 @@ interface StaffBatchData {
 interface BatchForm {
   chapterId?: string;
   productId: string;
+  variantId: string;
   nettoWeight: string;
   variantLabel?: string;
   storageDurationDays: string;
@@ -226,7 +229,6 @@ interface StaffBatchesState extends IProtoState {
   form: BatchForm;
   processMaps: ProcessMapData[];
   processMapLoading: boolean;
-  productMainProcessMapById: Record<string, string>;
   calculatedIngredients: CalculatedIngredientLine[];
   calculatedProcessMapName: string;
   calculatedInputWeight: number | null;
@@ -236,6 +238,7 @@ interface StaffBatchesState extends IProtoState {
 const INITIAL_FORM: BatchForm = {
   chapterId: '',
   productId: '',
+  variantId: '',
   nettoWeight: '',
   storageDurationDays: '',
   storageConditionId: '',
@@ -264,6 +267,7 @@ function getDefaultBatchDateRange(): { fromDate: string; toDate: string } {
 
 class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
   private defaultDateRange = getDefaultBatchDateRange();
+  private defaultProcessMapByVariantId: Record<string, string> = {};
 
   state: StaffBatchesState = {
     products: [],
@@ -284,7 +288,6 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
     form: { ...INITIAL_FORM },
     processMaps: [],
     processMapLoading: false,
-    productMainProcessMapById: {},
     calculatedIngredients: [],
     calculatedProcessMapName: '',
     calculatedInputWeight: null,
@@ -304,7 +307,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
         chapters: IChapter[];
         storageConditions: StorageConditionOption[];
         batches: StaffBatchData[];
-        costSettings: { productMainProcessMaps?: string };
+        costSettings: { productMainProcessMaps: string };
       }>(INITIAL_QUERY, {
         fromDate: this.state.fromDate,
         toDate: this.state.toDate,
@@ -319,28 +322,10 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
         chapters: data.chapters.sort((a, b)=>a.sortOrder - b.sortOrder),
         storageConditions: data.storageConditions as StorageConditionOption[],
         batches: data.batches as StaffBatchData[],
-        productMainProcessMapById: (() => {
-          try {
-            const raw =
-              (
-                data.costSettings as
-                  | { productMainProcessMaps?: string }
-                  | undefined
-              )?.productMainProcessMaps ?? '{}';
-            const parsed = JSON.parse(raw) as Record<string, string>;
-            return Object.fromEntries(
-              Object.entries(parsed)
-                .map(
-                  ([productId, processMapId]) =>
-                    [productId, String(processMapId)] as const
-                )
-                .filter((entry) => entry[1].trim().length > 0)
-            );
-          } catch {
-            return {};
-          }
-        })(),
       });
+      this.defaultProcessMapByVariantId = JSON.parse(
+        data.costSettings.productMainProcessMaps || '{}'
+      ) as Record<string, string>;
     } catch (error) {
       this.setState({ loading: false, error: String(error) });
     }
@@ -382,10 +367,29 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
         PROCESS_MAPS_QUERY,
         { productId }
       );
-      this.setState({
-        processMaps: data.processMaps,
-        processMapLoading: false,
-      });
+      if (this.state.form.productId !== productId) {
+        return;
+      }
+      const selectedMap = this.getDefaultProcessMap(
+        this.state.form.variantId,
+        data.processMaps
+      );
+      if (selectedMap) {
+        this.setState({
+          processMaps: data.processMaps,
+          processMapLoading: false,
+          form: {
+            ...this.state.form,
+            processMapId: selectedMap.id,
+            nettoWeight: String(selectedMap.outcome),
+          },
+        });
+      } else {
+        this.setState({
+          processMaps: data.processMaps,
+          processMapLoading: false,
+        });
+      }
     } catch (error) {
       this.setState({ processMapLoading: false, error: String(error) });
     }
@@ -425,6 +429,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
       calculatedRateOfLoss: null,
       form: {
         productId: batch.product.id,
+        variantId: '',
         nettoWeight: String(batch.nettoWeight),
         storageDurationDays: String(batch.storageDurationDays),
         storageConditionId: batch.storageCondition.id,
@@ -451,22 +456,39 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
     });
   };
 
-  private handleCreateProductChange = async (productId: string) => {
+  private handleCreateProductChange = (productId: string) => {
     this.setState((prevState) => ({
-      form: { ...prevState.form, productId, processMapId: '' },
+      form: {
+        ...prevState.form,
+        productId,
+        variantId: '',
+        variantLabel: '',
+        processMapId: '',
+      },
       calculatedIngredients: [],
       calculatedProcessMapName: '',
       calculatedInputWeight: null,
       calculatedRateOfLoss: null,
-    }));
-    await Promise.all([
-      this.loadNextBatchPreview(productId),
-      this.loadProcessMaps(productId),
-    ]);
+    }), () => {
+      void Promise.all([
+        this.loadNextBatchPreview(productId),
+        this.loadProcessMaps(productId),
+      ]);
+    });
   };
 
+  private getDefaultProcessMap = (
+    variantId: string,
+    processMaps = this.state.processMaps
+  ) =>
+    processMaps.find(
+      (processMap) =>
+        processMap.variantId === variantId &&
+        this.defaultProcessMapByVariantId[variantId] === processMap.id
+    );
+
   private calculateIngredientsForBatch = () => {
-    const { form, processMaps, productMainProcessMapById } = this.state;
+    const { form, processMaps } = this.state;
 
     const nettoWeight = Number.parseFloat(form.nettoWeight);
     if (!Number.isFinite(nettoWeight) || nettoWeight <= 0) {
@@ -490,13 +512,11 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
       return;
     }
 
-    const selectedMapId =
-      form.processMapId || productMainProcessMapById[form.productId] || '';
+    const selectedMapId = form.processMapId;
     const selectedMap = processMaps.find((pm) => pm.id === selectedMapId);
     if (!selectedMap) {
       this.setState({
-        error:
-          'Choose a process map or set a main process map for this product.',
+        error: 'Choose a process map for this batch.',
       });
       return;
     }
@@ -866,26 +886,40 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                       <select
                         required
                         className="cj-select batch-select"
-                        onChange={(event) =>
+                        value={form.variantId}
+                        disabled={processMapLoading}
+                        onChange={(event) => {
+                          const variantId = event.currentTarget.value;
+                          const variant = product?.variants.find(
+                            (item) => item.id === variantId
+                          );
+                          const defaultMap =
+                            this.getDefaultProcessMap(variantId);
                           this.setState({
-                            ...this.state,
                             form: {
-                              ...this.state.form,
-                              variantLabel: event.currentTarget.value,
+                              ...form,
+                              variantId,
+                              variantLabel: variant
+                                ? typeof variant.label === 'string'
+                                  ? variant.label
+                                  : variant.label.default
+                                : '',
+                              ...(defaultMap
+                                ? {
+                                    processMapId: defaultMap.id,
+                                    nettoWeight: String(defaultMap.outcome),
+                                  }
+                                : { processMapId: '' }),
                             },
-                          })
-                        }
+                          });
+                        }}
                       >
-                        <option>Select variant</option>
+                        <option value="">Select variant</option>
                         {product ? (
                           product.variants.map((v) => (
                             <option
                               key={v.id}
-                              value={
-                                typeof v.label === 'string'
-                                  ? v.label
-                                  : v.label.default
-                              }
+                              value={v.id}
                             >
                               {`${this.toString(v.label)} - ${v.weight}${v.weightUnit}`}
                             </option>
@@ -937,6 +971,7 @@ class StaffBatches extends Proto<IProtoProps, StaffBatchesState> {
                         }}
                       >
                         <select
+                          aria-label="Process map"
                           className="cj-select batch-select"
                           value={form.processMapId}
                           disabled={processMapLoading}
