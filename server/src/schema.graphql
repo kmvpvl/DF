@@ -333,6 +333,7 @@ type ProcurementPlanItem {
     requiredConsumptionQty: Float!
     consumptionUnit: String!
     toPurchaseQty: Float
+    purchaseUnitAmount: Float!
     purchaseUnit: String!
     toPurchaseUnitsCeil: Int
     unitPrice: Float!

@@ -44,6 +44,7 @@ interface ProcurementPlanItem {
     requiredConsumptionQty: number;
     consumptionUnit: string;
     toPurchaseQty: number | null;
+    purchaseUnitAmount: number;
     purchaseUnit: string;
     toPurchaseUnitsCeil: number | null;
     unitPrice: number;
@@ -543,6 +544,7 @@ export class ProcurementService {
                     requiredConsumptionQty,
                     consumptionUnit: material.consumptionUnit,
                     toPurchaseQty,
+                    purchaseUnitAmount: material.purchaseUnitAmount,
                     purchaseUnit: material.purchaseUnit,
                     toPurchaseUnitsCeil,
                     unitPrice: material.Price,

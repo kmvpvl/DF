@@ -1,0 +1,134 @@
+.procurement-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0.45rem 0;
+}
+
+.procurement-table-wrap {
+  overflow-x: auto;
+}
+
+.procurement-table {
+  width: 100%;
+  table-layout: auto;
+}
+
+@media (max-width: 600px) {
+  .procurement-page {
+    padding: 0.65rem;
+  }
+
+  .procurement-page .section-title {
+    margin: 0.2rem 0 0.55rem;
+    font-size: 1.35rem;
+  }
+
+  .procurement-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin: 0.35rem 0;
+  }
+
+  .procurement-filters label {
+    min-width: 0;
+    gap: 0.2rem;
+    font-size: 0.72rem;
+  }
+
+  .procurement-filters label:nth-of-type(3) {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+  }
+
+  .procurement-filters input[type='date'] {
+    min-height: 34px;
+    padding: 0.3rem;
+    font-size: 0.72rem;
+  }
+
+  .procurement-filters input[type='checkbox'] {
+    width: auto;
+    min-height: auto;
+    margin: 0 0.35rem 0 0;
+  }
+
+  .procurement-filters button {
+    grid-column: 1 / -1;
+    min-height: 34px;
+    height: 34px;
+    padding: 0.3rem 0.6rem;
+  }
+
+  .procurement-total {
+    margin: 0.4rem 0;
+    font-size: 0.82rem;
+  }
+
+  .procurement-page .notice {
+    margin: 0.35rem 0;
+    padding: 0.4rem 0.55rem;
+    font-size: 0.72rem;
+    line-height: 1.3;
+  }
+
+  .procurement-page .notice ul {
+    margin: 0;
+    padding-left: 1rem;
+    max-height: 7rem;
+    overflow-y: auto;
+  }
+
+  .procurement-actions {
+    margin: 0.3rem 0;
+  }
+
+  .procurement-actions button {
+    min-height: 34px;
+    padding: 0.35rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  .procurement-table {
+    table-layout: fixed;
+    font-size: 0.68rem;
+  }
+
+  .procurement-table th,
+  .procurement-table td {
+    padding: 0.32rem 0.2rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+  }
+
+  .procurement-table th {
+    font-size: 0.57rem;
+    letter-spacing: 0.015em;
+  }
+
+  .procurement-table th:nth-child(1),
+  .procurement-table td:nth-child(1) {
+    width: 34%;
+  }
+
+  .procurement-table th:nth-child(2),
+  .procurement-table td:nth-child(2) {
+    width: 20%;
+  }
+
+  .procurement-table th:nth-child(3),
+  .procurement-table td:nth-child(3) {
+    width: 24%;
+  }
+
+  .procurement-table th:nth-child(4),
+  .procurement-table td:nth-child(4) {
+    width: 22%;
+  }
+
+  .procurement-table th:nth-child(5),
+  .procurement-table td:nth-child(5) {
+    display: none;
+  }
+}

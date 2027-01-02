@@ -1,5 +1,6 @@
 import { type FormEvent } from 'react';
 import Proto, { type IProtoProps, type IProtoState } from '../../proto';
+import './StaffProcurement.css';
 
 const QUERY = `
   query ProcurementPlan($filter: ProcurementPlanFilterInput!) {
@@ -8,7 +9,7 @@ const QUERY = `
       warnings { code message orderId orderNumber productId }
       items {
         materialId materialName locationId selfProduced requiredConsumptionQty
-        consumptionUnit toPurchaseQty purchaseUnit toPurchaseUnitsCeil
+        consumptionUnit purchaseUnitAmount purchaseUnit toPurchaseUnitsCeil
         unitPrice VAT estimatedCost
         sourceOrders { id orderNumber dueAt plannedQuantity requiredConsumptionQty }
       }
@@ -31,7 +32,7 @@ interface PlanItem {
   selfProduced: boolean;
   requiredConsumptionQty: number;
   consumptionUnit: string;
-  toPurchaseQty: number | null;
+  purchaseUnitAmount: number;
   purchaseUnit: string;
   toPurchaseUnitsCeil: number | null;
   unitPrice: number;
@@ -57,6 +58,8 @@ interface State extends IProtoState {
   expandSubProducts: boolean;
   loading: boolean;
   error: string | null;
+  copyMessage: string | null;
+  copyError: string | null;
 }
 
 export default class StaffProcurement extends Proto<IProtoProps, State> {
@@ -69,6 +72,8 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
     expandSubProducts: true,
     loading: false,
     error: null,
+    copyMessage: null,
+    copyError: null,
   };
 
   componentDidMount() {
@@ -112,16 +117,59 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
     }
   };
 
+  private copyTable = async () => {
+    const cleanCell = (value: string) => value.replace(/[\t\r\n]+/g, ' ');
+    const rows = [
+      ['Material', 'Required', 'Purchase units', 'Estimated cost'],
+      ...this.state.items.map((item) => [
+        item.materialName,
+        `${this.toFixed(item.requiredConsumptionQty)} ${item.consumptionUnit}`,
+        item.toPurchaseUnitsCeil === null
+          ? '-'
+          : `${item.toPurchaseUnitsCeil} (${item.purchaseUnitAmount} ${item.purchaseUnit})`,
+        item.estimatedCost === null
+          ? '-'
+          : this.toCurrency(item.estimatedCost),
+      ]),
+    ];
+    const text = rows
+      .map((row) => row.map(cleanCell).join('\t'))
+      .join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      this.setState({
+        copyMessage: this.ML('Procurement table copied.'),
+        copyError: null,
+      });
+    } catch (error) {
+      console.error('Failed to copy procurement plan:', error);
+      this.setState({
+        copyMessage: null,
+        copyError: this.ML('Could not copy the procurement table.'),
+      });
+    }
+  };
+
   render() {
     return (
-      <div className="section-inner tool-page-inner">
+      <div className="section-inner tool-page-inner procurement-page">
         <p className="section-label">{this.ML('Staff')}</p>
         <h1 className="section-title">{this.ML('Procurement plan')}</h1>
         {this.state.error && (
           <div className="notice error">{this.state.error}</div>
         )}
+        {this.state.copyError && (
+          <div className="notice error">{this.state.copyError}</div>
+        )}
+        {this.state.copyMessage && (
+          <div className="notice success">{this.state.copyMessage}</div>
+        )}
 
-        <form className="movement-filters" onSubmit={this.load}>
+        <form
+          className="movement-filters procurement-filters"
+          onSubmit={this.load}
+        >
           <label>
             <span>{this.ML('Due from')}</span>
             <input
@@ -161,7 +209,7 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
           </button>
         </form>
 
-        <p className="section-desc">
+        <p className="section-desc procurement-total">
           {this.ML('Estimated purchasing total')}:{' '}
           {this.state.totalEstimatedCost === null
             ? this.ML('Incomplete')
@@ -181,13 +229,23 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
           </div>
         )}
 
-        <div className="cj-table">
-          <table className="table">
+        <div className="procurement-actions">
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => void this.copyTable()}
+            disabled={this.state.loading || this.state.items.length === 0}
+          >
+            {this.ML('Copy table')}
+          </button>
+        </div>
+
+        <div className="cj-table procurement-table-wrap">
+          <table className="table procurement-table">
             <thead>
               <tr>
                 <th>{this.ML('Material')}</th>
                 <th>{this.ML('Required')}</th>
-                <th>{this.ML('Purchase quantity')}</th>
                 <th>{this.ML('Purchase units')}</th>
                 <th>{this.ML('Estimated cost')}</th>
                 <th>{this.ML('Source orders')}</th>
@@ -205,17 +263,16 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
                     {item.consumptionUnit}
                   </td>
                   <td>
-                    {item.toPurchaseQty === null
+                    {item.toPurchaseUnitsCeil === null
                       ? '-'
-                      : `${this.toFixed(item.toPurchaseQty)} ${item.purchaseUnit}`}
+                      : `${item.toPurchaseUnitsCeil} (${item.purchaseUnitAmount} ${item.purchaseUnit})`}
                   </td>
-                  <td>{item.toPurchaseUnitsCeil ?? '-'}</td>
                   <td>
                     {item.estimatedCost === null
                       ? '-'
                       : this.toCurrency(item.estimatedCost)}
                   </td>
-                  <td>
+                  <td className="procurement-source-orders">
                     {item.sourceOrders
                       .map(
                         (order) =>
@@ -227,7 +284,7 @@ export default class StaffProcurement extends Proto<IProtoProps, State> {
               ))}
               {!this.state.loading && this.state.items.length === 0 && (
                 <tr>
-                  <td colSpan={6}>{this.ML('No procurement requirements.')}</td>
+                  <td colSpan={5}>{this.ML('No procurement requirements.')}</td>
                 </tr>
               )}
             </tbody>
