@@ -11,6 +11,7 @@ import {
 } from '@testing-library/react';
 import BasketDrawer from './BasketDrawer';
 import { OrderStatus } from './sections/Orders';
+import type { PublicProductData } from '@df/types/product';
 
 describe.sequential('BasketDrawer address lookup', () => {
   const mockFetch = vi.fn();
@@ -25,6 +26,65 @@ describe.sequential('BasketDrawer address lookup', () => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('shows the old total and promotion badge for an active basket promotion', () => {
+    const product: PublicProductData = {
+      id: 'product-1',
+      name: 'Chocolate cake',
+      isPublic: true,
+      variants: [
+        {
+          id: 'variant-1',
+          label: 'Large',
+          locationPrices: [
+            {
+              locationId: 'location-1',
+              individualPrice: 600,
+              individualCompareAtPrice: 750,
+              individualDiscounts: [{ threshold: 2, discount: 10 }],
+            },
+          ],
+          isWeightBased: false,
+          weight: 1,
+          weightUnit: 'kg',
+        },
+      ],
+      stockBalances: [],
+    };
+
+    const { container } = render(
+      <BasketDrawer
+        isOpen
+        currentLocation="location-1"
+        order={{
+          status: OrderStatus.DRAFT,
+          products: [
+            {
+              productId: 'product-1',
+              quantity: 2,
+              variantLabel: 'Large',
+              price: 1200,
+              product,
+            },
+          ],
+        }}
+        onClose={vi.fn()}
+        onIncreaseQty={vi.fn()}
+        onDecreaseQty={vi.fn()}
+        onRemoveItem={vi.fn()}
+        onSubmitOrder={vi.fn()}
+        onPushSubscribe={vi.fn()}
+        disableConrols={false}
+      />
+    );
+
+    expect(container.querySelector('.basket-item-price del')).toHaveTextContent(
+      '1,500.00 -'
+    );
+    expect(
+      container.querySelector('.basket-item-price .promotion-badge')
+    ).toHaveTextContent('-20% Promotion');
   });
 
   it('debounces address search and calculates a route only after selecting an exact address', async () => {

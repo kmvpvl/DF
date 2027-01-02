@@ -4,9 +4,16 @@ import {
   IDiscountTier,
   IPriceDetail,
   PublicProductData,
+  isDirectDiscountActive,
 } from '@df/types/product';
 import { IOrderProduct } from './Orders';
 import { Fragment } from 'react/jsx-runtime';
+import type { IMLString } from '@df/types/mlstring';
+
+export const PROMOTION_LABEL: IMLString = {
+  default: 'Promotion',
+  ts: { ru: 'Акция', sr: 'Akcija' },
+};
 
 interface ProductCardProps extends IProtoProps {
   product: PublicProductData;
@@ -49,7 +56,7 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
       this.props.user?.entityType === 'LEGAL_ENTITY'
         ? (p?.legalEntityPrice ?? p?.individualPrice)
         : p?.individualPrice
-    );
+    , false);
   }
 
   protected getDiscounts(p?: IPriceDetail): IDiscountTier[] {
@@ -59,6 +66,16 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
     } else {
       return p.individualDiscounts ?? [];
     }
+  }
+
+  protected getCompareAtPrice(p?: IPriceDetail) {
+    if (this.props.user?.entityType === 'LEGAL_ENTITY') {
+      return (
+        p?.legalEntityCompareAtPrice ??
+        (p?.legalEntityPrice == null ? p?.individualCompareAtPrice : undefined)
+      );
+    }
+    return p?.individualCompareAtPrice;
   }
 
   changeCurrentVariant(newVariant: string) {
@@ -133,6 +150,16 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
                     ? variant.label
                     : variant.label.default)
               );
+              const directCompareAtPrice = this.getCompareAtPrice(lPrice);
+              const currentPrice =
+                this.props.user?.entityType === 'LEGAL_ENTITY'
+                  ? (lPrice?.legalEntityPrice ?? lPrice?.individualPrice ?? 0)
+                  : (lPrice?.individualPrice ?? 0);
+              const directDiscountActive = isDirectDiscountActive(
+                currentPrice,
+                directCompareAtPrice,
+                lPrice?.discountEndsAt
+              );
               return !this.props.showOnlyInStock ||
                 (variantStocks &&
                   variantStocks.physical_balance -
@@ -160,7 +187,8 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
                           ? `(${this.ML('available')}: ${(variantStocks?.physical_balance ?? 0) - (variantStocks?.reserved_balance ?? 0)})`
                           : null}
                       </span>
-                      {this.getDiscounts(lPrice).length > 0 ? (
+                      {!directDiscountActive &&
+                      this.getDiscounts(lPrice).length > 0 ? (
                         <ul className="product-discounts">
                           {this.getDiscounts(lPrice).map((dt) => (
                             <li
@@ -180,6 +208,15 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
                     <strong className="product-price-variation-value">
                       {this.effectivePrice(lPrice)}
                     </strong>
+                    {directDiscountActive && directCompareAtPrice != null && (
+                      <span className="product-direct-promotion">
+                        <del>{this.toCurrency(directCompareAtPrice, false)}</del>
+                        <span className="promotion-badge">
+                          {`-${Math.round((1 - currentPrice / directCompareAtPrice) * 100)}%`}{' '}
+                          {this.ML(PROMOTION_LABEL)}
+                        </span>
+                      </span>
+                    )}
                     {variant.id === this.state.variantSelected ? (
                       <button
                         className="add-btn"

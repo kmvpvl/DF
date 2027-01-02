@@ -3,6 +3,39 @@ import { Component } from 'react';
 import { IDiscountTier, IPriceDetail, IProductVariant } from '@df/types/product';
 import MLStringEditor from '../mlstring/mlstring';
 import { ILocation } from '@df/types/company';
+import type { IMLString } from '@df/types/mlstring';
+import { MLString } from '../../mlstring';
+import { I18nContext, type I18nContextValue } from '../../i18n/I18nContext';
+
+const PROMOTION_COPY = {
+  compareAtPrice: {
+    default: 'Old price (before discount)',
+    ts: { ru: 'Старая цена (до скидки)', sr: 'Stara cena (pre popusta)' },
+  },
+  legalCompareAtPrice: {
+    default: 'Old legal entity price',
+    ts: { ru: 'Старая цена для юрлиц', sr: 'Stara cena za pravna lica' },
+  },
+  discountEndsAt: {
+    default: 'Promotion ends at',
+    ts: { ru: 'Акция действует до', sr: 'Akcija traje do' },
+  },
+  compareAtHint: {
+    default:
+      'When an old price is active, quantity discounts for that customer type are disabled.',
+    ts: {
+      ru: 'При активной старой цене скидки от количества для этого типа покупателя отключаются.',
+      sr: 'Kada je stara cena aktivna, količinski popusti za tu vrstu kupca su isključeni.',
+    },
+  },
+  compareAtError: {
+    default: 'Old price must be greater than the current price.',
+    ts: {
+      ru: 'Старая цена должна быть строго больше текущей.',
+      sr: 'Stara cena mora biti veća od trenutne.',
+    },
+  },
+} satisfies Record<string, IMLString>;
 
 interface IProductVariantEditorProps {
   variant: IProductVariant;
@@ -12,6 +45,21 @@ interface IProductVariantEditorProps {
 }
 
 export default class ProductVariantEditor extends Component<IProductVariantEditorProps> {
+  static contextType = I18nContext;
+  declare context: I18nContextValue | null;
+
+  private text = (value: IMLString) =>
+    new MLString(value).toString(this.context?.language);
+
+  private formatDateTimeLocal(value?: Date | string | null) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 16);
+  }
+
   private update = (field: keyof IProductVariant, value: any) => {
     this.props.onChange({ ...this.props.variant, [field]: value });
   };
@@ -245,6 +293,34 @@ export default class ProductVariantEditor extends Component<IProductVariantEdito
                     />
                   </label>
                   <label className="cj-label">
+                    {this.text(PROMOTION_COPY.compareAtPrice)}
+                    <input
+                      type="number"
+                      className="cj-input material-input"
+                      aria-label={this.text(PROMOTION_COPY.compareAtPrice)}
+                      value={lPrice?.individualCompareAtPrice ?? ''}
+                      aria-invalid={
+                        lPrice?.individualCompareAtPrice != null &&
+                        lPrice.individualCompareAtPrice <=
+                          (lPrice.individualPrice ?? 0)
+                      }
+                      onChange={(e) =>
+                        this.updatePrice(location.id, {
+                          individualCompareAtPrice: e.target.value
+                            ? Number(e.target.value)
+                            : null,
+                        })
+                      }
+                    />
+                    {lPrice?.individualCompareAtPrice != null &&
+                      lPrice.individualCompareAtPrice <=
+                        (lPrice.individualPrice ?? 0) && (
+                        <span className="product-variant-price-error" role="alert">
+                          {this.text(PROMOTION_COPY.compareAtError)}
+                        </span>
+                      )}
+                  </label>
+                  <label className="cj-label">
                     Legal Entity Price
                     <input
                       type="number"
@@ -259,6 +335,57 @@ export default class ProductVariantEditor extends Component<IProductVariantEdito
                       }
                     />
                   </label>
+                  <label className="cj-label">
+                    {this.text(PROMOTION_COPY.legalCompareAtPrice)}
+                    <input
+                      type="number"
+                      className="cj-input material-input"
+                      aria-label={this.text(PROMOTION_COPY.legalCompareAtPrice)}
+                      value={lPrice?.legalEntityCompareAtPrice ?? ''}
+                      aria-invalid={
+                        lPrice?.legalEntityCompareAtPrice != null &&
+                        lPrice.legalEntityCompareAtPrice <=
+                          (lPrice?.legalEntityPrice ??
+                            lPrice?.individualPrice ??
+                            0)
+                      }
+                      onChange={(e) =>
+                        this.updatePrice(location.id, {
+                          legalEntityCompareAtPrice: e.target.value
+                            ? Number(e.target.value)
+                            : null,
+                        })
+                      }
+                    />
+                    {lPrice?.legalEntityCompareAtPrice != null &&
+                      lPrice.legalEntityCompareAtPrice <=
+                        (lPrice?.legalEntityPrice ??
+                          lPrice?.individualPrice ??
+                          0) && (
+                        <span className="product-variant-price-error" role="alert">
+                          {this.text(PROMOTION_COPY.compareAtError)}
+                        </span>
+                      )}
+                  </label>
+                  <label className="cj-label">
+                    {this.text(PROMOTION_COPY.discountEndsAt)}
+                    <input
+                      type="datetime-local"
+                      className="cj-input material-input"
+                      aria-label={this.text(PROMOTION_COPY.discountEndsAt)}
+                      value={this.formatDateTimeLocal(lPrice?.discountEndsAt)}
+                      onChange={(e) =>
+                        this.updatePrice(location.id, {
+                          discountEndsAt: e.target.value
+                            ? new Date(e.target.value).toISOString()
+                            : null,
+                        })
+                      }
+                    />
+                  </label>
+                  <p className="product-variant-promotion-hint">
+                    {this.text(PROMOTION_COPY.compareAtHint)}
+                  </p>
                   {this.renderDiscountEditor(
                     location.id,
                     'individual',

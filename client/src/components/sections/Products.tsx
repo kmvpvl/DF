@@ -23,7 +23,11 @@ export const NESTED_PRODUCT_FIELDS = `
       locationId
       individualPrice
       legalEntityPrice
+      individualCompareAtPrice
+      legalEntityCompareAtPrice
+      discountEndsAt
       individualDiscounts # Вернет JSON [{ threshold: 10, discount: 5 }]
+      legalDiscounts
       isAvailable
     }
   }

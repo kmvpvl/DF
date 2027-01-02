@@ -7,6 +7,19 @@ export interface IDiscountTier {
     discount: number;
 }
 
+export function isDirectDiscountActive(
+    price: number,
+    compareAtPrice: number | null | undefined,
+    discountEndsAt: Date | string | null | undefined,
+    now: Date = new Date()
+): boolean {
+    return (
+        compareAtPrice != null &&
+        compareAtPrice > price &&
+        (!discountEndsAt || new Date(discountEndsAt) > now)
+    );
+}
+
 export interface ILocationModifierConfig {
     modifierId: string;
     locationPrices: IPriceDetail; // Кастомная цена топпинга/компонента в этой локации
@@ -16,7 +29,10 @@ export interface ILocationModifierConfig {
 export interface IPriceDetail {
     locationId: string;
     individualPrice: number;
-    legalEntityPrice?: number;
+    legalEntityPrice?: number | null;
+    individualCompareAtPrice?: number | null;
+    legalEntityCompareAtPrice?: number | null;
+    discountEndsAt?: Date | string | null;
     individualDiscounts?: IDiscountTier[];
     legalDiscounts?: IDiscountTier[];
     isAvailable?: boolean;
@@ -125,6 +141,9 @@ export interface UpdateLocationVariantInput {
     variantId: string;
     individualPrice: number;
     legalEntityPrice?: number | null;
+    individualCompareAtPrice?: number | null;
+    legalEntityCompareAtPrice?: number | null;
+    discountEndsAt?: Date | string | null;
     individualDiscounts?: { threshold: number; discount: number }[];
     legalDiscounts?: { threshold: number; discount: number }[];
     stock: number;

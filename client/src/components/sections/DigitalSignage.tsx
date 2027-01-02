@@ -2,7 +2,10 @@ import React, { useLayoutEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { ILocation, LocationWeekday } from '@df/types/company';
 import { getLocationStatus, type LocationSchedule } from '@df/types/location';
-import type { PublicProductData } from '@df/types/product';
+import {
+  isDirectDiscountActive,
+  type PublicProductData,
+} from '@df/types/product';
 import type { IMLString } from '@df/types/mlstring';
 import { I18nContext, type I18nContextValue } from '../../i18n/I18nContext';
 import { MLString } from '../../mlstring';
@@ -44,6 +47,10 @@ const DIGITAL_SIGNAGE_QUERY = `
 `;
 
 const COPY: Record<string, IMLString> = {
+  promotion: {
+    default: 'Promotion',
+    ts: { ru: 'Акция', sr: 'Akcija' },
+  },
   available: {
     default: 'Available now',
     ts: { ru: 'В наличии', sr: 'Dostupno odmah' },
@@ -763,26 +770,49 @@ function ProductSlideView({
             <p className="tv-product-description">{description}</p>
           )}
           <ul className="tv-variant-list">
-            {priceVariants.map(({ variant, price }) => (
-              <li key={variant.id ?? localized(variant.label, language)}>
-                <span className="tv-variant-label">
-                  <span>{localized(variant.label, language)}</span>
-                  {variant.weight > 0 && (
-                    <small>
-                      {new Intl.NumberFormat(language).format(variant.weight)}{' '}
-                      {variant.weightUnit}
-                    </small>
-                  )}
-                </span>
-                <strong>
-                  {new Intl.NumberFormat(language, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }).format(price.individualPrice)}{' '}
-                  {location.currencySymbol}
-                </strong>
-              </li>
-            ))}
+            {priceVariants.map(({ variant, price }) => {
+              const promotionActive = isDirectDiscountActive(
+                price.individualPrice,
+                price.individualCompareAtPrice,
+                price.discountEndsAt
+              );
+              const compareAtPrice = price.individualCompareAtPrice;
+              const discountPercent = promotionActive
+                ? Math.round(
+                    (1 - price.individualPrice / (compareAtPrice ?? price.individualPrice)) *
+                      100
+                  )
+                : 0;
+              const formatPrice = (value: number) =>
+                `${new Intl.NumberFormat(language, {
+                  minimumFractionDigits: 0,
+                  maximumFractionDigits: 0,
+                }).format(value)} ${location.currencySymbol}`;
+              return (
+                <li key={variant.id ?? localized(variant.label, language)}>
+                  <span className="tv-variant-label">
+                    <span>{localized(variant.label, language)}</span>
+                    {variant.weight > 0 && (
+                      <small>
+                        {new Intl.NumberFormat(language).format(variant.weight)}{' '}
+                        {variant.weightUnit}
+                      </small>
+                    )}
+                  </span>
+                  <span className="tv-variant-prices">
+                    {promotionActive && compareAtPrice != null && (
+                      <>
+                        <del>{formatPrice(compareAtPrice)}</del>
+                        <span className="tv-promotion-badge">
+                          {`-${discountPercent}% ${translate('promotion', language)}`}
+                        </span>
+                      </>
+                    )}
+                    <strong>{formatPrice(price.individualPrice)}</strong>
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         </div>
         {!hideOrderQr && (

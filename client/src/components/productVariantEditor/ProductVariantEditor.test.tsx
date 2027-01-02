@@ -1,7 +1,7 @@
 /// <reference types="vitest/globals" />
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { IProductVariant } from '@df/types/product';
 import { ILocation } from '@df/types/company';
@@ -108,5 +108,45 @@ describe('ProductVariantEditor discounts', () => {
     expect(updated.locationPrices[0].individualDiscounts).toEqual([
       { threshold: 2, discount: 5 },
     ]);
+  });
+
+  it('edits compare-at prices and warns when an old price is not greater', () => {
+    cleanup();
+    const onChange = vi.fn();
+    render(
+      <ProductVariantEditor
+        variant={variant}
+        locations={locations}
+        onChange={onChange}
+        onRemove={vi.fn()}
+      />
+    );
+
+    fireEvent.input(screen.getAllByLabelText('Old price (before discount)')[0], {
+      target: { value: '150' },
+    });
+    const updated = onChange.mock.calls[0][0] as IProductVariant;
+    expect(updated.locationPrices[0].individualCompareAtPrice).toBe(150);
+
+    const invalidVariant: IProductVariant = {
+      ...variant,
+      locationPrices: [
+        { ...variant.locationPrices[0], individualCompareAtPrice: 100 },
+        variant.locationPrices[1],
+      ],
+    };
+    const { unmount } = render(
+      <ProductVariantEditor
+        variant={invalidVariant}
+        locations={locations}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+      />
+    );
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent(
+      'Old price must be greater than the current price.'
+    );
+    unmount();
+    cleanup();
   });
 });

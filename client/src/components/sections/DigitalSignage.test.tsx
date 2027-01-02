@@ -23,6 +23,9 @@ const products = Array.from({ length: 4 }, (_, index) => ({
         {
           locationId: 'location-1',
           individualPrice: 500,
+          individualCompareAtPrice: index === 0 ? 600 : null,
+          individualDiscounts:
+            index === 0 ? [{ threshold: 2, discount: 10 }] : [],
           isAvailable: true,
         },
       ],
@@ -98,6 +101,8 @@ describe('DigitalSignage', () => {
     expect(closingTime?.textContent).toMatch(/11:59 PM|23:59/);
     expect(screen.getByText('0.5 kg')).toBeInTheDocument();
     expect(screen.getByText('500.00 din')).toBeInTheDocument();
+    expect(screen.getByText('600.00 din')).toBeInTheDocument();
+    expect(screen.getByText('-17% Promotion')).toBeInTheDocument();
     expect(screen.getByText('1 / 6')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       expect.any(String),

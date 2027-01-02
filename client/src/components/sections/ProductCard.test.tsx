@@ -57,4 +57,43 @@ describe('ProductCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ask about Tiramisu' }));
     expect(onAskAboutProduct).toHaveBeenCalledWith(product);
   });
+
+  it('shows an active direct promotion and hides quantity tiers', () => {
+    const product: PublicProductData = {
+      id: 'product-1',
+      name: 'Chocolate cake',
+      isPublic: true,
+      variants: [
+        {
+          id: 'variant-1',
+          label: 'Large',
+          locationPrices: [
+            {
+              locationId: 'location-1',
+              individualPrice: 600,
+              individualCompareAtPrice: 750,
+              individualDiscounts: [{ threshold: 2, discount: 10 }],
+            },
+          ],
+          isWeightBased: false,
+          weight: 1,
+          weightUnit: 'kg',
+        },
+      ],
+      stockBalances: [],
+    };
+
+    render(
+      <ProductCard
+        product={product}
+        currentLocation="location-1"
+        onAddToBasket={() => {}}
+        showOnlyInStock={false}
+      />
+    );
+
+    expect(screen.getByText('750.00 -')).toBeInTheDocument();
+    expect(screen.getByText('-20% Promotion')).toBeInTheDocument();
+    expect(document.querySelector('.product-discount-tier')).toBeNull();
+  });
 });

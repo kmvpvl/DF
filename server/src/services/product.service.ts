@@ -27,6 +27,30 @@ const PRODUCT_CSV_HEADERS = [
 
 type ProductCsvHeader = (typeof PRODUCT_CSV_HEADERS)[number];
 
+function validateCompareAtPrices(
+    prices: CreateProductInput['variants'][number]['locationPrices'][number][]
+) {
+    for (const price of prices) {
+        if (
+            price.individualCompareAtPrice != null &&
+            price.individualCompareAtPrice <= price.individualPrice
+        ) {
+            throw new Error(
+                'Individual compare-at price must be greater than the current price'
+            );
+        }
+        const legalPrice = price.legalEntityPrice ?? price.individualPrice;
+        if (
+            price.legalEntityCompareAtPrice != null &&
+            price.legalEntityCompareAtPrice <= legalPrice
+        ) {
+            throw new Error(
+                'Legal entity compare-at price must be greater than the current price'
+            );
+        }
+    }
+}
+
 export class ProductService {
     static async getAll(ctx: GraphQLContext) {
         await authorize(ctx, Role.EMPLOYEE);
@@ -80,6 +104,9 @@ export class ProductService {
         await authorize(ctx, Role.MANAGER);
         if (input.variants.length < 1)
             throw Error('Product must have atleast 1 variant with price');
+        input.variants.forEach((variant) =>
+            validateCompareAtPrices(variant.locationPrices)
+        );
         return await prisma.product.create({
             data: {
                 name: input.name!,
@@ -113,6 +140,13 @@ export class ProductService {
                             create: variant.locationPrices.map((p) => ({
                                 locationId: p.locationId,
                                 individualPrice: p.individualPrice,
+                                individualCompareAtPrice:
+                                    p.individualCompareAtPrice,
+                                legalEntityCompareAtPrice:
+                                    p.legalEntityCompareAtPrice,
+                                discountEndsAt: p.discountEndsAt
+                                    ? new Date(p.discountEndsAt)
+                                    : null,
                                 individualDiscounts:
                                     p.individualDiscounts as any,
                                 legalEntityPrice: p.legalEntityPrice,
@@ -162,6 +196,9 @@ export class ProductService {
         ctx: GraphQLContext
     ) {
         await authorize(ctx, Role.MANAGER);
+        input.variants?.forEach((variant) =>
+            validateCompareAtPrices(variant.locationPrices)
+        );
 
         const data: any = {};
         if (input.name !== undefined) data.name = new MLString(input.name).Json;
@@ -221,6 +258,13 @@ export class ProductService {
                                         create: v.locationPrices.map((p) => ({
                                             locationId: p.locationId,
                                             individualPrice: p.individualPrice,
+                                            individualCompareAtPrice:
+                                                p.individualCompareAtPrice,
+                                            legalEntityCompareAtPrice:
+                                                p.legalEntityCompareAtPrice,
+                                            discountEndsAt: p.discountEndsAt
+                                                ? new Date(p.discountEndsAt)
+                                                : null,
                                             individualDiscounts:
                                                 p.individualDiscounts as any,
                                             legalEntityPrice:
@@ -456,6 +500,26 @@ export class ProductService {
             args.input;
         const locationId = ctx.locationId;
         if (!locationId) throw Error('LocationId not defined!');
+        variants.forEach((variant) => {
+            if (
+                variant.individualCompareAtPrice != null &&
+                variant.individualCompareAtPrice <= variant.individualPrice
+            ) {
+                throw new Error(
+                    'Individual compare-at price must be greater than the current price'
+                );
+            }
+            const legalPrice =
+                variant.legalEntityPrice ?? variant.individualPrice;
+            if (
+                variant.legalEntityCompareAtPrice != null &&
+                variant.legalEntityCompareAtPrice <= legalPrice
+            ) {
+                throw new Error(
+                    'Legal entity compare-at price must be greater than the current price'
+                );
+            }
+        });
 
         // Выполняем все операции внутри одной транзакции, чтобы база оставалась консистентной
         return await prisma.$transaction(async (tx) => {
@@ -491,6 +555,13 @@ export class ProductService {
                     update: {
                         individualPrice: variantInput.individualPrice,
                         legalEntityPrice: variantInput.legalEntityPrice,
+                        individualCompareAtPrice:
+                            variantInput.individualCompareAtPrice,
+                        legalEntityCompareAtPrice:
+                            variantInput.legalEntityCompareAtPrice,
+                        discountEndsAt: variantInput.discountEndsAt
+                            ? new Date(variantInput.discountEndsAt)
+                            : null,
                         // Сериализуем массивы скидок в JSON для хранения в БД
                         individualDiscounts: variantInput.individualDiscounts
                             ? JSON.stringify(variantInput.individualDiscounts)
@@ -506,6 +577,13 @@ export class ProductService {
                         variantId: variantInput.variantId,
                         individualPrice: variantInput.individualPrice,
                         legalEntityPrice: variantInput.legalEntityPrice,
+                        individualCompareAtPrice:
+                            variantInput.individualCompareAtPrice,
+                        legalEntityCompareAtPrice:
+                            variantInput.legalEntityCompareAtPrice,
+                        discountEndsAt: variantInput.discountEndsAt
+                            ? new Date(variantInput.discountEndsAt)
+                            : null,
                         individualDiscounts: variantInput.individualDiscounts
                             ? JSON.stringify(variantInput.individualDiscounts)
                             : '[]',

@@ -563,6 +563,9 @@ type LocationVariantConfig {
     # Цены
     individualPrice: Float!
     legalEntityPrice: Float # null, если цена совпадает с обычной
+    individualCompareAtPrice: Float
+    legalEntityCompareAtPrice: Float
+    discountEndsAt: DateTime
     # Массивы скидок в формате JSON: [{ threshold: 10, discount: 5 }]
     individualDiscounts: JSON
     legalDiscounts: JSON
@@ -1006,6 +1009,9 @@ input LocationVariantConfigInput {
     isAvailable: Boolean
     individualPrice: Float!
     legalEntityPrice: Float # null, если совпадает с обычной ценой
+    individualCompareAtPrice: Float
+    legalEntityCompareAtPrice: Float
+    discountEndsAt: DateTime
     individualDiscounts: [DiscountTierInput!]
     legalDiscounts: [DiscountTierInput!]
 }

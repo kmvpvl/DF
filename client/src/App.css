@@ -643,6 +643,33 @@ main {
   font-size: 0.9rem;
 }
 
+.basket-item-price,
+.product-direct-promotion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.basket-item-price del,
+.product-direct-promotion del {
+  color: var(--text-light);
+  font-size: 0.85em;
+}
+
+.promotion-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.45rem;
+  background: #c62828;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .basket-item-controls {
   display: flex;
   align-items: center;

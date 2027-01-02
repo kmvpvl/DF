@@ -93,14 +93,14 @@ export default class Proto<
     return el.get(lang) as string;
   }
 
-  protected toCurrency(x?: number): string {
+  protected toCurrency(x?: number, cents: boolean = true): string {
     const location = this.props.companyInfo?.locations.find(
       (l) => l.id === this.props.currentLocation
     );
     if (x === undefined) return `- ${location?.currencySymbol ?? '-'}`;
     return `${Intl.NumberFormat(this.getLanguage(), {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: cents?2:0,
+      maximumFractionDigits: cents?2:0,
     }).format(x)} ${location?.currencySymbol ?? '-'}`;
   }
   protected toFixed(x: number): string {

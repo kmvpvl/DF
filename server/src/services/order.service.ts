@@ -13,6 +13,7 @@ import {
 import { IPushMessage } from '@df/types/pushes';
 import { getLocationStatus, normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
 import { ProductionService } from './production.service.js';
+import { isDirectDiscountActive } from '@df/types/product';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -312,20 +313,33 @@ export class OrderService {
         // 5. Выбираем базочную цену и скидки
         let basePrice: number;
         let discountsJson: any;
+        let compareAtPrice: number | null | undefined;
 
         if (isLegalEntity) {
             basePrice =
                 locationPriceConfig.legalEntityPrice ??
                 locationPriceConfig.individualPrice;
             discountsJson = locationPriceConfig.legalDiscounts;
+            compareAtPrice =
+                locationPriceConfig.legalEntityCompareAtPrice ??
+                (locationPriceConfig.legalEntityPrice == null
+                    ? locationPriceConfig.individualCompareAtPrice
+                    : undefined);
         } else {
             basePrice = locationPriceConfig.individualPrice;
             discountsJson = locationPriceConfig.individualDiscounts;
+            compareAtPrice = locationPriceConfig.individualCompareAtPrice;
         }
 
-        // 6. Расчет скидочных тиров
+        const hasActiveDirectDiscount = isDirectDiscountActive(
+            basePrice,
+            compareAtPrice,
+            locationPriceConfig.discountEndsAt
+        );
+
+        // 6. Акционная цена заменяет скидку по количеству, а не комбинируется с ней.
         const discounts = (discountsJson as any) || [];
-        if (discounts.length > 0) {
+        if (!hasActiveDirectDiscount && discounts.length > 0) {
             const sortedDiscounts = [...discounts].sort(
                 (a, b) => b.threshold - a.threshold
             );
@@ -477,7 +491,11 @@ export class OrderService {
                                 include: {
                                     product: {
                                         include: {
-                                            variants: true,
+                                            variants: {
+                                                include: {
+                                                    locationPrices: true,
+                                                },
+                                            },
                                             modifierGroups: true,
                                             comboItems: true,
                                         },
@@ -564,7 +582,11 @@ export class OrderService {
                         include: {
                             product: {
                                 include: {
-                                    variants: true,
+                                    variants: {
+                                        include: {
+                                            locationPrices: true,
+                                        },
+                                    },
                                     modifierGroups: true,
                                     comboItems: true,
                                 },
@@ -996,7 +1018,11 @@ export class OrderService {
                     include: {
                         product: {
                             include: {
-                                variants: true,
+                                variants: {
+                                    include: {
+                                        locationPrices: true,
+                                    },
+                                },
                                 modifierGroups: true,
                                 comboItems: true,
                             },

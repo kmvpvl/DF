@@ -14,6 +14,14 @@ import { IPhoto } from '@df/types/photo';
 import { ITag } from '@df/types/tag';
 import { IChapter } from '@df/types/chapter';
 
+const DIRECT_PRICE_VALIDATION: IMLString = {
+  default: 'Old price must be greater than the current price.',
+  ts: {
+    ru: 'Старая цена должна быть строго больше текущей.',
+    sr: 'Stara cena mora biti veća od trenutne.',
+  },
+};
+
 const PRODUCTS_QUERY = `
   query {
     products {
@@ -2026,6 +2034,21 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
 
   private saveProduct = async () => {
     const { form, editingProduct } = this.state;
+
+    const hasInvalidCompareAtPrice = form.variants.some((variant) =>
+      variant.locationPrices.some(
+        (price) =>
+          (price.individualCompareAtPrice != null &&
+            price.individualCompareAtPrice <= price.individualPrice) ||
+          (price.legalEntityCompareAtPrice != null &&
+            price.legalEntityCompareAtPrice <=
+              (price.legalEntityPrice ?? price.individualPrice))
+      )
+    );
+    if (hasInvalidCompareAtPrice) {
+      this.setState({ error: this.ML(DIRECT_PRICE_VALIDATION) });
+      return;
+    }
 
     const caloriesKcal = Number.parseFloat(form.caloriesKcal);
     const fatGrams = Number.parseFloat(form.fatGrams);

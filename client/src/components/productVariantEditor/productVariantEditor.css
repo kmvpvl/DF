@@ -30,6 +30,17 @@
   font-weight: bold;
   grid-column: 1 / -1;
 }
+.product-variant-promotion-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: #777;
+  font-size: 0.85rem;
+}
+.product-variant-price-error {
+  display: block;
+  color: #b42318;
+  font-size: 0.8rem;
+}
 .product-variant-discount-editor {
   min-width: 0;
   padding: 10px;

@@ -368,8 +368,11 @@ model LocationVariantConfig {
   variantId  String
 
   // Ценообразование (Физлица / Юрлица)
-  individualPrice  Float
-  legalEntityPrice Float?
+  individualPrice              Float
+  legalEntityPrice             Float?
+  individualCompareAtPrice     Float?
+  legalEntityCompareAtPrice    Float?
+  discountEndsAt               DateTime?
 
   // Скидочные тиры (Хранятся в JSON массиве: [{threshold: 10, discount: 5}])
   individualDiscounts Json? @default("[]")

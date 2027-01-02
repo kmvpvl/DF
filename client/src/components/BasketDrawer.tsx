@@ -1,10 +1,12 @@
 import React from 'react';
 import type { IMLString } from '@df/types/mlstring';
+import { isDirectDiscountActive } from '@df/types/product';
 import type {} from '../App';
 import { I18nContext, type I18nContextValue } from '../i18n/I18nContext';
 import Proto, { IProtoProps, IProtoState } from '../proto';
 import { IOrder } from './sections/Orders';
 import PushNotificationControl from './PushNotificationControl';
+import { PROMOTION_LABEL } from './sections/ProductCard';
 
 export interface OrderPayload {
   orderId: string;
@@ -887,6 +889,28 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                     const variantName = varName?.label
                       ? this.toString(varName.label)
                       : '';
+                    const locationPrice = varName?.locationPrices.find(
+                      (price) => price.locationId === this.props.currentLocation
+                    );
+                    const isLegalEntity =
+                      this.props.user?.entityType === 'LEGAL_ENTITY';
+                    const currentUnitPrice = isLegalEntity
+                      ? (locationPrice?.legalEntityPrice ??
+                        locationPrice?.individualPrice)
+                      : locationPrice?.individualPrice;
+                    const compareAtPrice = isLegalEntity
+                      ? (locationPrice?.legalEntityCompareAtPrice ??
+                        (locationPrice?.legalEntityPrice == null
+                          ? locationPrice?.individualCompareAtPrice
+                          : undefined))
+                      : locationPrice?.individualCompareAtPrice;
+                    const directPromotionActive =
+                      currentUnitPrice != null &&
+                      isDirectDiscountActive(
+                        currentUnitPrice,
+                        compareAtPrice,
+                        locationPrice?.discountEndsAt
+                      );
                     return (
                       <li
                         key={`${item.productId}-${item.variantLabel ?? 'default'}- none'}`}
@@ -897,7 +921,24 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                             {productName}
                             {variantName && ` - ${variantName}`}
                           </strong>
-                          <span>{this.toCurrency(item.price)}</span>
+                          <span className="basket-item-price">
+                            {directPromotionActive &&
+                              compareAtPrice != null &&
+                              currentUnitPrice != null && (
+                                <>
+                                  <del>
+                                    {this.toCurrency(
+                                      compareAtPrice * item.quantity
+                                    )}
+                                  </del>
+                                  <span className="promotion-badge">
+                                    {`-${Math.round((1 - currentUnitPrice / compareAtPrice) * 100)}%`}
+                                    {' '}{this.ML(PROMOTION_LABEL)}
+                                  </span>
+                                </>
+                              )}
+                            <strong>{this.toCurrency(item.price)}</strong>
+                          </span>
                         </div>
                         <div className="basket-item-controls">
                           <button

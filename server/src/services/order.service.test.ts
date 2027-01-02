@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     findMany: vi.fn(),
     findCustomers: vi.fn(),
     updateCustomer: vi.fn(),
+    findProduct: vi.fn(),
     transaction: vi.fn(),
     sendLocationManagers: vi.fn(),
     movementCreate: vi.fn(),
@@ -35,6 +36,10 @@ vi.mock('../lib/prisma', () => ({
         user: {
             findMany: mocks.findCustomers,
             update: mocks.updateCustomer,
+            findFirst: vi.fn(),
+        },
+        product: {
+            findFirst: mocks.findProduct,
         },
     },
 }));
@@ -112,6 +117,108 @@ describe('OrderService.Draft order numbers', () => {
             conflict
         );
         expect(mocks.create).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('OrderService.getEffectivePrice direct promotions', () => {
+    const ctx = { locationId: 'location-1' } as GraphQLContext;
+    const discounts = [{ threshold: 1, discount: 50 }];
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.findProduct.mockResolvedValue({
+            modifierGroups: [],
+            variants: [
+                {
+                    label: { default: 'Large' },
+                    locationPrices: [
+                        {
+                            individualPrice: 600,
+                            individualCompareAtPrice: 750,
+                            discountEndsAt: new Date(Date.now() + 60_000),
+                            individualDiscounts: discounts,
+                            isAvailable: true,
+                        },
+                    ],
+                },
+            ],
+        });
+    });
+
+    it('does not combine an active direct promotion with quantity discounts', async () => {
+        await expect(
+            OrderService.getEffectivePrice(
+                ctx,
+                'product-1',
+                10,
+                'Large',
+                [],
+                'INDIVIDUAL'
+            )
+        ).resolves.toBe(6000);
+    });
+
+    it('applies quantity discounts after a direct promotion expires', async () => {
+        mocks.findProduct.mockResolvedValue({
+            modifierGroups: [],
+            variants: [
+                {
+                    label: { default: 'Large' },
+                    locationPrices: [
+                        {
+                            individualPrice: 600,
+                            individualCompareAtPrice: 750,
+                            discountEndsAt: new Date(Date.now() - 60_000),
+                            individualDiscounts: discounts,
+                            isAvailable: true,
+                        },
+                    ],
+                },
+            ],
+        });
+
+        await expect(
+            OrderService.getEffectivePrice(
+                ctx,
+                'product-1',
+                10,
+                'Large',
+                [],
+                'INDIVIDUAL'
+            )
+        ).resolves.toBe(3000);
+    });
+
+    it('uses the legal-entity promotion before legal quantity discounts', async () => {
+        mocks.findProduct.mockResolvedValue({
+            modifierGroups: [],
+            variants: [
+                {
+                    label: { default: 'Large' },
+                    locationPrices: [
+                        {
+                            individualPrice: 500,
+                            individualCompareAtPrice: 600,
+                            legalEntityPrice: 400,
+                            legalEntityCompareAtPrice: 500,
+                            legalDiscounts: discounts,
+                            isAvailable: true,
+                        },
+                    ],
+                },
+            ],
+        });
+
+        await expect(
+            OrderService.getEffectivePrice(
+                ctx,
+                'product-1',
+                10,
+                'Large',
+                [],
+                'LEGAL_ENTITY'
+            )
+        ).resolves.toBe(4000);
     });
 });
 
