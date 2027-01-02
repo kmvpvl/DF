@@ -6,14 +6,16 @@ import { authorize, STAFF_ROLES } from '../utils/auth.js';
 import { getYearRange } from '../utils/common.js';
 import { ProductService } from './product.service.js';
 import { PushService } from './push.service.js';
-import {
-    CreateOrderInput,
-    CreateOrderProductInput,
-} from '@df/types/order';
+import { CreateOrderInput, CreateOrderProductInput } from '@df/types/order';
 import { IPushMessage } from '@df/types/pushes';
-import { getLocationStatus, normalizeLocationDeliveryTime, type LocationSchedule } from '@df/types/location';
+import {
+    getLocationStatus,
+    normalizeLocationDeliveryTime,
+    type LocationSchedule,
+} from '@df/types/location';
 import { ProductionService } from './production.service.js';
 import { isDirectDiscountActive } from '@df/types/product';
+import { connect } from 'node:http2';
 
 const ORDER_NUMBER_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ORDER_NUMBER_ATTEMPTS = 10;
@@ -83,13 +85,12 @@ export class OrderService {
         const uniqueWithMax = Object.values(
             order.products.reduce<Record<string, CreateOrderProductInput>>(
                 (acc, current) => {
-                    const existing =
-                        acc[`${current.productId}-${current.variantLabel}`];
+                    const key = `${current.productId}-${current.variantId ?? current.variantLabel}`;
+                    const existing = acc[key];
 
                     // Если объекта с таким id еще нет ИЛИ текущая версия больше существующей
                     if (!existing || current.quantity > existing.quantity) {
-                        acc[`${current.productId}-${current.variantLabel}`] =
-                            current;
+                        acc[key] = current;
                     }
 
                     return acc;
@@ -125,8 +126,12 @@ export class OrderService {
         for (const product of order.products) {
             const stock = calcData[0].find((el) => el.id === product.productId);
             if (stock !== undefined) {
-                const balances = stock.stockBalances.find(
-                    (s) => s.variantLabel === product.variantLabel
+                const balances = stock.stockBalances.find((s) =>
+                    product.variantId
+                        ? s.variantId === product.variantId ||
+                          (!s.variantId &&
+                              s.variantLabel === product.variantLabel)
+                        : s.variantLabel === product.variantLabel
                 );
                 const delta = balances
                     ? balances.physical_balance - balances.reserved_balance
@@ -134,7 +139,11 @@ export class OrderService {
                 const oldQty = calcData[1]?.products.find(
                     (el) =>
                         el.productId === product.productId &&
-                        el.variantLabel === product.variantLabel
+                        (product.variantId
+                            ? el.variantId === product.variantId ||
+                              (!el.variantId &&
+                                  el.variantLabel === product.variantLabel)
+                            : el.variantLabel === product.variantLabel)
                 )?.quantity;
                 const availableQuantity =
                     delta + (oldQty && calcData[1]?.id ? oldQty : 0);
@@ -162,14 +171,21 @@ export class OrderService {
         if (calcData[2]) {
             const locationSchedule: LocationSchedule = {
                 timezone: calcData[2].timezone,
-                openingHours: (calcData[2].openingHours as LocationSchedule['openingHours']) ?? null,
+                openingHours:
+                    (calcData[2]
+                        .openingHours as LocationSchedule['openingHours']) ??
+                    null,
                 isManuallyPaused: calcData[2].isManuallyPaused,
                 pausedUntil: calcData[2].pausedUntil,
                 openingBufferMinutes: calcData[2].openingBufferMinutes,
                 closingCutoffMinutes: calcData[2].closingCutoffMinutes,
             };
             if (!plannedReadyAt) {
-                const status = getLocationStatus(locationSchedule, new Date(), true);
+                const status = getLocationStatus(
+                    locationSchedule,
+                    new Date(),
+                    true
+                );
                 if (!status.isOpen) {
                     plannedReadyAt = status.opensAt;
                 }
@@ -442,6 +458,7 @@ export class OrderService {
                         product: {
                             connect: { id: el.productId },
                         },
+                        variantId: el.variantId ?? null,
                         quantity: el.quantity,
                         sortOrder: idx,
                         variantLabel: el.variantLabel,
@@ -548,6 +565,9 @@ export class OrderService {
                         product: {
                             connect: { id: el.productId },
                         },
+                        variant: el.variantId ? {
+                            connect: {id: el.variantId},
+                        } : undefined,
                         quantity: el.quantity,
                         sortOrder: idx,
                         variantLabel: el.variantLabel,
@@ -945,6 +965,7 @@ export class OrderService {
                         data: {
                             type: MovementType.SALE,
                             productId: product.productId,
+                            variantId: product.variantId,
                             batchId: null,
                             variantLabel: product.variantLabel,
                             quantity: product.quantity,
@@ -961,7 +982,8 @@ export class OrderService {
                 ProductionService.ensureReplenishment(
                     locationId,
                     product.productId,
-                    product.variantLabel
+                    product.variantLabel,
+                    product.variantId
                 )
             )
         );

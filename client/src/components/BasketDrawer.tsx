@@ -49,9 +49,21 @@ interface BasketDrawerProps extends IProtoProps {
   isOpen: boolean;
   order?: IOrder;
   onClose: () => void;
-  onIncreaseQty: (id: string, variantLabel?: string) => void;
-  onDecreaseQty: (id: string, variantLabel?: string) => void;
-  onRemoveItem: (id: string, variantLabel?: string) => void;
+  onIncreaseQty: (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => void;
+  onDecreaseQty: (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => void;
+  onRemoveItem: (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => void;
   onSubmitOrder: (payload: OrderPayload) => Promise<void>;
   onOpenOrderConversation?: (orderId: string) => void;
   isPushSubscribedOnCurrentDevice?: boolean;
@@ -879,9 +891,11 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                   ?.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
                   .map((item) => {
                     const varName = item.product?.variants.find((v) =>
-                      typeof v.label === 'string'
-                        ? v.label === item.variantLabel
-                        : v.label.default === item.variantLabel
+                      item.variantId
+                        ? v.id === item.variantId
+                        : typeof v.label === 'string'
+                          ? v.label === item.variantLabel
+                          : v.label.default === item.variantLabel
                     );
                     const productName = this.toString(
                       item.product?.name ?? this.ML('Loading...')
@@ -913,7 +927,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                       );
                     return (
                       <li
-                        key={`${item.productId}-${item.variantLabel ?? 'default'}- none'}`}
+                        key={`${item.productId}-${item.variantId ?? item.variantLabel ?? 'default'}`}
                         className="basket-item"
                       >
                         <div className="basket-item-main">
@@ -947,6 +961,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                             onClick={() => {
                               this.props.onDecreaseQty(
                                 item.productId,
+                                item.variantId,
                                 item.variantLabel
                               );
                             }}
@@ -964,6 +979,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                             onClick={() => {
                               this.props.onIncreaseQty(
                                 item.productId,
+                                item.variantId,
                                 item.variantLabel
                               );
                             }}
@@ -978,6 +994,7 @@ class BasketDrawer extends Proto<BasketDrawerProps, BasketDrawerState> {
                             onClick={() =>
                               this.props.onRemoveItem(
                                 item.productId,
+                                item.variantId,
                                 item.variantLabel
                               )
                             }

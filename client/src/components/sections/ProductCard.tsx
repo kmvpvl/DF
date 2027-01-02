@@ -32,8 +32,10 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
       this.props.product.variants.filter((v) =>
         this.props.product.stockBalances.some(
           (s) =>
-            s.variantLabel ===
-              (typeof v.label === 'string' ? v.label : v.label.default) &&
+            (s.variantId
+              ? s.variantId === v.id
+              : s.variantLabel ===
+                (typeof v.label === 'string' ? v.label : v.label.default)) &&
             s.physical_balance - s.reserved_balance > 0
         )
       )[0]?.id ?? this.props.product.variants[0]?.id,
@@ -42,10 +44,12 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
     return product.variants.some((variant) =>
       product.stockBalances.some(
         (stock) =>
-          stock.variantLabel ===
-            (typeof variant.label === 'string'
-              ? variant.label
-              : variant.label.default) &&
+          (stock.variantId
+            ? stock.variantId === variant.id
+            : stock.variantLabel ===
+              (typeof variant.label === 'string'
+                ? variant.label
+                : variant.label.default)) &&
           stock.physical_balance - stock.reserved_balance > 0
       )
     );
@@ -55,8 +59,9 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
     return this.toCurrency(
       this.props.user?.entityType === 'LEGAL_ENTITY'
         ? (p?.legalEntityPrice ?? p?.individualPrice)
-        : p?.individualPrice
-    , false);
+        : p?.individualPrice,
+      false
+    );
   }
 
   protected getDiscounts(p?: IPriceDetail): IDiscountTier[] {
@@ -145,10 +150,12 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
               );
               const variantStocks = product.stockBalances.find(
                 (s) =>
-                  s.variantLabel ===
-                  (typeof variant.label === 'string'
-                    ? variant.label
-                    : variant.label.default)
+                  s.variantId === variant.id ||
+                  (!s.variantId &&
+                    s.variantLabel ===
+                      (typeof variant.label === 'string'
+                        ? variant.label
+                        : variant.label.default))
               );
               const directCompareAtPrice = this.getCompareAtPrice(lPrice);
               const currentPrice =
@@ -210,7 +217,9 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
                     </strong>
                     {directDiscountActive && directCompareAtPrice != null && (
                       <span className="product-direct-promotion">
-                        <del>{this.toCurrency(directCompareAtPrice, false)}</del>
+                        <del>
+                          {this.toCurrency(directCompareAtPrice, false)}
+                        </del>
                         <span className="promotion-badge">
                           {`-${Math.round((1 - currentPrice / directCompareAtPrice) * 100)}%`}{' '}
                           {this.ML(PROMOTION_LABEL)}
@@ -223,6 +232,7 @@ export class ProductCard extends Proto<ProductCardProps, ProductCardState> {
                         onClick={() =>
                           onAddToBasket({
                             productId: product.id!,
+                            variantId: variant.id,
                             quantity: 1,
                             variantLabel:
                               typeof variant.label === 'string'

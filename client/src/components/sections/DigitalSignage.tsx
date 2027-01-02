@@ -37,6 +37,7 @@ const DIGITAL_SIGNAGE_QUERY = `
       ${PUBLIC_PRODUCT_FIELDS}
       stockBalances {
         productId
+        variantId
         variantLabel
         locationId
         physical_balance
@@ -182,7 +183,9 @@ function productHasStock(product: PublicProductData, locationId: string) {
     return (product.stockBalances ?? []).some(
       (stock) =>
         stock.locationId === locationId &&
-        stock.variantLabel === label &&
+        (stock.variantId
+          ? stock.variantId === variant.id
+          : stock.variantLabel === label) &&
         stock.physical_balance - stock.reserved_balance > 0
     );
   });

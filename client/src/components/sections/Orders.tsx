@@ -46,6 +46,7 @@ export interface IOrderProduct {
   id?: string;
   orderId?: string;
   productId: string;
+  variantId?: string | null;
   quantity: number; // В Prisma Float — в JS это number
   dateReady?: Date | null;
   createdAt?: Date;

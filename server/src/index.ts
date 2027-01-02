@@ -42,12 +42,28 @@ import { AddressService } from './services/address.service.js';
 import { authorize } from './utils/auth.js';
 import { CashierService } from './services/cashier.service.js';
 import { IMLString } from '@df/types/mlstring';
-import { CreateBatchInput, CreateCertificateInput, CreateProcessMapInput, SearchCertificatesInput, UpdateBatchInput, UpdateCertificateInput, UpdateProcessMapInput } from '@df/types/batch';
-import { CreateCleanActionInput, CreateEquipmentInput, UpdateEquipmentInput } from '@df/types/clean';
+import {
+    CreateBatchInput,
+    CreateCertificateInput,
+    CreateProcessMapInput,
+    SearchCertificatesInput,
+    UpdateBatchInput,
+    UpdateCertificateInput,
+    UpdateProcessMapInput,
+} from '@df/types/batch';
+import {
+    CreateCleanActionInput,
+    CreateEquipmentInput,
+    UpdateEquipmentInput,
+} from '@df/types/clean';
 import { CreateMaterialInput, UpdateMaterialInput } from '@df/types/material';
 import { CreateMovementInput } from '@df/types/movement';
 import { ProductionService } from './services/production.service.js';
-import type { CreateProductionOrderInput, UpdateProductionOrderInput, UpsertReorderPointInput } from '@df/types/production';
+import type {
+    CreateProductionOrderInput,
+    UpdateProductionOrderInput,
+    UpsertReorderPointInput,
+} from '@df/types/production';
 import type {
     CashierProductInput,
     CashierSalesFilters,
@@ -180,8 +196,7 @@ const resolvers = {
                 status?: ConversationStatus;
             },
             ctx: GraphQLContext
-        ) =>
-            CommunicationService.conversations(ctx, locationId, status),
+        ) => CommunicationService.conversations(ctx, locationId, status),
         conversation: async (
             _: unknown,
             { id }: { id: string },
@@ -219,14 +234,34 @@ const resolvers = {
         ) => await MovementService.getAll(ctx, fromDate, toDate),
         productionOrders: async (
             _: unknown,
-            args: { status?: 'DRAFT' | 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'; fromDate?: string; toDate?: string },
+            args: {
+                status?:
+                    | 'DRAFT'
+                    | 'PLANNED'
+                    | 'IN_PROGRESS'
+                    | 'COMPLETED'
+                    | 'CANCELLED';
+                fromDate?: string;
+                toDate?: string;
+            },
             ctx: GraphQLContext
-        ) => ProductionService.getOrders(ctx, args.status as ProductionOrderStatus | undefined, args.fromDate, args.toDate),
+        ) =>
+            ProductionService.getOrders(
+                ctx,
+                args.status as ProductionOrderStatus | undefined,
+                args.fromDate,
+                args.toDate
+            ),
         reorderPoints: async (
             _: unknown,
             args: { locationId?: string; productId?: string },
             ctx: GraphQLContext
-        ) => ProductionService.getReorderPoints(ctx, args.locationId, args.productId),
+        ) =>
+            ProductionService.getReorderPoints(
+                ctx,
+                args.locationId,
+                args.productId
+            ),
         userById: async (_: unknown, { id }: { id: string }) => {
             return await prisma.user.findFirst({
                 where: { id, blocked: false },
@@ -532,16 +567,10 @@ const resolvers = {
 
             return user;
         },
-        courier: async (
-            _: unknown,
-            __: unknown,
-            ctx: GraphQLContext
-        ) => CourierService.getCourier(ctx),
-        courierOrders: async (
-            _: unknown,
-            __: unknown,
-            ctx: GraphQLContext
-        ) => CourierService.listOrders(ctx),
+        courier: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CourierService.getCourier(ctx),
+        courierOrders: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            CourierService.listOrders(ctx),
         courierOrder: async (
             _: unknown,
             { orderId }: { orderId: string },
@@ -596,8 +625,7 @@ const resolvers = {
             _: unknown,
             { conversationId, body }: { conversationId: string; body: string },
             ctx: GraphQLContext
-        ) =>
-            CommunicationService.sendMessage(ctx, conversationId, body),
+        ) => CommunicationService.sendMessage(ctx, conversationId, body),
         markConversationRead: async (
             _: unknown,
             { conversationId }: { conversationId: string },
@@ -1121,6 +1149,7 @@ const resolvers = {
                                     : product.standardDose)
                         ),
                         locationId: cnt.locationId!,
+                        variantId: variant?.id,
                         variantLabel: input.variantLabel,
                     },
                     cnt,
@@ -1499,19 +1528,21 @@ const resolvers = {
                 )),
             };
         },
-        blockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx),
-        unblockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) => await CompanyService.blockLocation(ctx, false),
+        blockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            await CompanyService.blockLocation(ctx),
+        unblockLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
+            await CompanyService.blockLocation(ctx, false),
         pauseLocation: async (
             _: unknown,
             { pausedUntil }: { pausedUntil?: string | null },
             ctx: GraphQLContext
-        ) => CompanyService.pauseLocation(
-            ctx,
-            pausedUntil ? new Date(pausedUntil) : null
-        ),
+        ) =>
+            CompanyService.pauseLocation(
+                ctx,
+                pausedUntil ? new Date(pausedUntil) : null
+            ),
         resumeLocation: async (_: unknown, __: unknown, ctx: GraphQLContext) =>
             CompanyService.resumeLocation(ctx),
-
     },
     ProductionOrder: {
         canManage: (
@@ -1521,17 +1552,49 @@ const resolvers = {
         ) => ctx.locationId === order.locationId,
     },
     ReorderPoint: {
-        availableQuantity: (
-            point: { locationId: string; productId: string; variantLabel: string }
-        ) => ProductionService.availableQuantity(point.locationId, point.productId, point.variantLabel),
-        activeProductionQuantity: (
-            point: { locationId: string; productId: string; variantLabel: string }
-        ) => ProductionService.activeProductionQuantity(point.locationId, point.productId, point.variantLabel),
-        needsReplenishment: async (
-            point: { locationId: string; productId: string; variantLabel: string; minQuantity: number }
-        ) => {
-            const available = await ProductionService.availableQuantity(point.locationId, point.productId, point.variantLabel);
-            const active = await ProductionService.activeProductionQuantity(point.locationId, point.productId, point.variantLabel);
+        availableQuantity: (point: {
+            locationId: string;
+            productId: string;
+            variantId?: string | null;
+            variantLabel: string;
+        }) =>
+            ProductionService.availableQuantity(
+                point.locationId,
+                point.productId,
+                point.variantLabel,
+                point.variantId
+            ),
+        activeProductionQuantity: (point: {
+            locationId: string;
+            productId: string;
+            variantId?: string | null;
+            variantLabel: string;
+        }) =>
+            ProductionService.activeProductionQuantity(
+                point.locationId,
+                point.productId,
+                point.variantLabel,
+                point.variantId
+            ),
+        needsReplenishment: async (point: {
+            locationId: string;
+            productId: string;
+            variantId?: string | null;
+            variantLabel: string;
+            minQuantity: number;
+        }) => {
+            const available = await ProductionService.availableQuantity(
+                point.locationId,
+                point.productId,
+                point.variantLabel,
+                point.variantId
+            );
+            const active = await ProductionService.activeProductionQuantity(
+                point.locationId,
+                point.productId,
+                point.variantLabel,
+                point.variantId
+            );
             return available + active < point.minQuantity;
         },
     },
@@ -1544,11 +1607,7 @@ const resolvers = {
             ctx.prisma.courier.findUnique({
                 where: { userId: user.id },
             }),
-        staffAccess: (
-            user: { id: string },
-            _: unknown,
-            ctx: GraphQLContext
-        ) =>
+        staffAccess: (user: { id: string }, _: unknown, ctx: GraphQLContext) =>
             ctx.userId === user.id
                 ? CompanyService.hasStaffAccess(ctx, user.id)
                 : false,
@@ -1586,13 +1645,7 @@ const resolvers = {
                 before,
             }: { first?: number | null; before?: string | null },
             ctx: GraphQLContext
-        ) =>
-            CommunicationService.messages(
-                ctx,
-                parent.id,
-                first,
-                before
-            ),
+        ) => CommunicationService.messages(ctx, parent.id, first, before),
     },
     BroadcastCampaign: {
         recipientsCount: async (

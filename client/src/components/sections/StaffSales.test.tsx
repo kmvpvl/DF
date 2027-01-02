@@ -72,7 +72,12 @@ describe('StaffSales', () => {
       }
       if (request.query.includes('UpdateCashierCart')) {
         expect(request.variables.products).toEqual([
-          { productId: 'product-1', quantity: 1, variantLabel: 'Slice' },
+          {
+            productId: 'product-1',
+            variantId: 'variant-1',
+            quantity: 1,
+            variantLabel: 'Slice',
+          },
         ]);
         currentDraft = {
           id: 'draft-1',

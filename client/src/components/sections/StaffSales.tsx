@@ -18,6 +18,7 @@ const SALES_FIELDS = `
   products {
     id
     productId
+    variantId
     quantity
     variantLabel
     price
@@ -47,6 +48,7 @@ const INVENTORY_QUERY = `
       }
       stockBalances {
         productId
+        variantId
         variantLabel
         physical_balance
         reserved_balance
@@ -116,7 +118,7 @@ interface StaffSalesState extends IProtoState {
   sales: ICashierOrder[];
   search: string;
   selectedProductId: string;
-  selectedVariantLabel: string;
+  selectedVariantId: string;
   addQuantity: string;
   paymentMethod: string;
   fromDate: string;
@@ -131,7 +133,9 @@ function localDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function variantText(label: ICashierProduct['variants'][number]['label']): string {
+function variantText(
+  label: ICashierProduct['variants'][number]['label']
+): string {
   if (typeof label === 'string') return label;
   return label.default ?? Object.values(label.ts ?? {}).find(Boolean) ?? '';
 }
@@ -152,7 +156,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     sales: [],
     search: '',
     selectedProductId: '',
-    selectedVariantLabel: '',
+    selectedVariantId: '',
     addQuantity: '1',
     paymentMethod: '',
     fromDate: localDate(new Date()),
@@ -167,7 +171,10 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       if (!this.state.saving) {
         void this.refreshInventory().catch((error: unknown) => {
           this.setState({
-            error: error instanceof Error ? error.message : 'Failed to refresh stock',
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Failed to refresh stock',
           });
         });
       }
@@ -184,7 +191,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       await Promise.all([this.refreshInventory(), this.loadSales()]);
     } catch (error) {
       this.setState({
-        error: error instanceof Error ? error.message : 'Failed to load sales data',
+        error:
+          error instanceof Error ? error.message : 'Failed to load sales data',
       });
     } finally {
       this.setState({ loading: false });
@@ -200,14 +208,11 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       products: data.getPublicProductsWithStock,
       draft: state.saving ? state.draft : data.cashierDraft,
       selectedProductId:
-        state.selectedProductId ||
-        data.getPublicProductsWithStock[0]?.id ||
+        state.selectedProductId || data.getPublicProductsWithStock[0]?.id || '',
+      selectedVariantId:
+        state.selectedVariantId ||
+        data.getPublicProductsWithStock[0]?.variants[0]?.id ||
         '',
-      selectedVariantLabel:
-        state.selectedVariantLabel ||
-        (data.getPublicProductsWithStock[0]?.variants[0]
-          ? variantText(data.getPublicProductsWithStock[0].variants[0].label)
-          : ''),
     }));
   };
 
@@ -225,13 +230,16 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     this.setState({ sales: data.cashierSales });
   };
 
-  private withSaving = async <T,>(action: () => Promise<T>): Promise<T | null> => {
+  private withSaving = async <T,>(
+    action: () => Promise<T>
+  ): Promise<T | null> => {
     this.setState({ saving: true, error: null, notice: null });
     try {
       return await action();
     } catch (error) {
       this.setState({
-        error: error instanceof Error ? error.message : 'Cashier request failed',
+        error:
+          error instanceof Error ? error.message : 'Cashier request failed',
       });
       return null;
     } finally {
@@ -243,12 +251,11 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     const data = await this.withSaving(() =>
       this.gql<{ openCashierSale: ICashierOrder }>(OPEN_SALE_MUTATION)
     );
-    if (data) this.setState({ draft: data.openCashierSale, notice: 'Sale started.' });
+    if (data)
+      this.setState({ draft: data.openCashierSale, notice: 'Sale started.' });
   };
 
-  private saveCart = async (
-    products: CashierProductInput[]
-  ) => {
+  private saveCart = async (products: CashierProductInput[]) => {
     if (!this.state.draft) return;
     const data = await this.withSaving(() =>
       this.gql<{ updateCashierCart: ICashierOrder }>(UPDATE_CART_MUTATION, {
@@ -262,7 +269,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
         await this.refreshInventory();
       } catch (error) {
         this.setState({
-          error: error instanceof Error ? error.message : 'Failed to refresh stock',
+          error:
+            error instanceof Error ? error.message : 'Failed to refresh stock',
         });
       }
       return;
@@ -271,7 +279,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       await this.refreshInventory();
     } catch (error) {
       this.setState({
-        error: error instanceof Error ? error.message : 'Failed to refresh the cart',
+        error:
+          error instanceof Error ? error.message : 'Failed to refresh the cart',
       });
     }
   };
@@ -281,12 +290,17 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     const product = this.state.products.find(
       (item) => item.id === this.state.selectedProductId
     );
-    if (!product || !this.state.draft || !Number.isFinite(quantity) || quantity <= 0) {
+    if (
+      !product ||
+      !this.state.draft ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0
+    ) {
       this.setState({ error: 'Choose a product and enter a valid quantity.' });
       return;
     }
     const variant = product.variants.find(
-      (item) => variantText(item.label) === this.state.selectedVariantLabel
+      (item) => item.id === this.state.selectedVariantId
     );
     if (!variant) {
       this.setState({ error: 'Choose an available product variant.' });
@@ -294,20 +308,20 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     }
     const lines = this.state.draft.products.map((item) => ({
       productId: item.productId,
+      variantId: item.variantId,
       quantity: item.quantity,
       variantLabel: item.variantLabel,
     }));
     const existing = lines.find(
-      (item) =>
-        item.productId === product.id &&
-        item.variantLabel === this.state.selectedVariantLabel
+      (item) => item.productId === product.id && item.variantId === variant.id
     );
     if (existing) existing.quantity += quantity;
     else {
       lines.push({
         productId: product.id,
+        variantId: variant.id,
         quantity,
-        variantLabel: this.state.selectedVariantLabel,
+        variantLabel: variantText(variant.label),
       });
     }
     void this.saveCart(lines);
@@ -321,6 +335,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     void this.saveCart(
       this.state.draft.products.map((item) => ({
         productId: item.productId,
+        variantId: item.variantId,
         quantity: item.id === lineId ? quantity : item.quantity,
         variantLabel: item.variantLabel,
       }))
@@ -334,6 +349,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
         .filter((item) => item.id !== lineId)
         .map((item) => ({
           productId: item.productId,
+          variantId: item.variantId,
           quantity: item.quantity,
           variantLabel: item.variantLabel,
         }))
@@ -344,7 +360,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
     if (!this.state.draft) return;
     const orderId = this.state.draft.id;
     const data = await this.withSaving(() =>
-      this.gql<{ cancelCashierSale: boolean }>(CANCEL_SALE_MUTATION, { orderId })
+      this.gql<{ cancelCashierSale: boolean }>(CANCEL_SALE_MUTATION, {
+        orderId,
+      })
     );
     if (data?.cancelCashierSale) {
       this.setState({ draft: null, notice: 'Sale cancelled.' });
@@ -352,7 +370,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
         await this.refreshInventory();
       } catch (error) {
         this.setState({
-          error: error instanceof Error ? error.message : 'Failed to refresh stock',
+          error:
+            error instanceof Error ? error.message : 'Failed to refresh stock',
         });
       }
     }
@@ -360,17 +379,16 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
 
   private completeSale = async () => {
     if (!this.state.draft || !this.state.paymentMethod) {
-      this.setState({ error: 'Choose a payment method before completing the sale.' });
+      this.setState({
+        error: 'Choose a payment method before completing the sale.',
+      });
       return;
     }
     const data = await this.withSaving(() =>
-      this.gql<{ completeCashierSale: ICashierOrder }>(
-        COMPLETE_SALE_MUTATION,
-        {
-          orderId: this.state.draft!.id,
-          paymentMethod: this.state.paymentMethod,
-        }
-      )
+      this.gql<{ completeCashierSale: ICashierOrder }>(COMPLETE_SALE_MUTATION, {
+        orderId: this.state.draft!.id,
+        paymentMethod: this.state.paymentMethod,
+      })
     );
     if (data) {
       this.setState({ draft: null, notice: 'Sale completed.' });
@@ -378,7 +396,8 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
         await Promise.all([this.refreshInventory(), this.loadSales()]);
       } catch (error) {
         this.setState({
-          error: error instanceof Error ? error.message : 'Failed to refresh sales',
+          error:
+            error instanceof Error ? error.message : 'Failed to refresh sales',
         });
       }
     }
@@ -390,14 +409,21 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       await this.loadSales();
     } catch (error) {
       this.setState({
-        error: error instanceof Error ? error.message : 'Failed to filter sales',
+        error:
+          error instanceof Error ? error.message : 'Failed to filter sales',
       });
     }
   };
 
-  private getAvailableQuantity(product: ICashierProduct, variantLabel: string) {
+  private getAvailableQuantity(
+    product: ICashierProduct,
+    variantId: string,
+    variantLabel: string
+  ) {
     const balance = product.stockBalances.find(
-      (item) => item.variantLabel === variantLabel
+      (item) =>
+        item.variantId === variantId ||
+        (!item.variantId && item.variantLabel === variantLabel)
     );
     return Math.max(
       0,
@@ -415,7 +441,7 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
       (item) => item.id === this.state.selectedProductId
     );
     const selectedVariant = selectedProduct?.variants.find(
-      (item) => variantText(item.label) === this.state.selectedVariantLabel
+      (item) => item.id === this.state.selectedVariantId
     );
     const visibleProducts = this.state.products.filter((product) =>
       this.toString(
@@ -433,7 +459,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
           <div>
             <p className="section-label">Staff</p>
             <h1 className="section-title">Sales</h1>
-            <p className="section-desc">Cashier workspace and completed sales.</p>
+            <p className="section-desc">
+              Cashier workspace and completed sales.
+            </p>
           </div>
           <button
             className="staff-sales-primary"
@@ -445,8 +473,16 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
           </button>
         </div>
 
-        {this.state.error && <div className="staff-sales-error" role="alert">{this.state.error}</div>}
-        {this.state.notice && <div className="staff-sales-notice" role="status">{this.state.notice}</div>}
+        {this.state.error && (
+          <div className="staff-sales-error" role="alert">
+            {this.state.error}
+          </div>
+        )}
+        {this.state.notice && (
+          <div className="staff-sales-notice" role="status">
+            {this.state.notice}
+          </div>
+        )}
 
         {this.state.loading ? (
           <p>Loading sales data…</p>
@@ -473,11 +509,13 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                 <input
                   type="search"
                   value={this.state.search}
-                  onChange={(event) => this.setState({ 
-                    search: event.target.value,
-                    selectedProductId: '',
-                    selectedVariantLabel: ''  
-                  })}
+                  onChange={(event) =>
+                    this.setState({
+                      search: event.target.value,
+                      selectedProductId: '',
+                      selectedVariantId: '',
+                    })
+                  }
                   placeholder="Product name"
                 />
               </label>
@@ -489,52 +527,65 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                     const product = this.state.products.find(
                       (item) => item.id === event.target.value
                     );
-                    const variant = product?.variants.find(
-                      (item) =>
-                        item.locationPrices.some(
-                          (price) => price.locationId === currentLocation && price.isAvailable
-                        ) &&
-                        this.getAvailableQuantity(product, variantText(item.label)) > 0
-                    ) ?? product?.variants[0];
+                    const variant =
+                      product?.variants.find(
+                        (item) =>
+                          item.locationPrices.some(
+                            (price) =>
+                              price.locationId === currentLocation &&
+                              price.isAvailable
+                          ) &&                           this.getAvailableQuantity(
+                            product,
+                            item.id,
+                            variantText(item.label)
+                          ) > 0
+                      ) ?? product?.variants[0];
                     this.setState({
                       selectedProductId: event.target.value,
-                      selectedVariantLabel: variant ? variantText(variant.label) : '',
+                      selectedVariantId: variant?.id ?? '',
                     });
                   }}
                 >
                   <option value={''}>Choose product...</option>
-                  {visibleProducts.sort((a, b)=>this.toString(a.name).localeCompare(this.toString(b.name))).map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {this.toString(
-                        typeof product.name === 'string'
-                          ? { default: product.name, ts: {} }
-                          : product.name
-                      )}
-                    </option>
-                  ))}
+                  {visibleProducts
+                    .sort((a, b) =>
+                      this.toString(a.name).localeCompare(this.toString(b.name))
+                    )
+                    .map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {this.toString(
+                          typeof product.name === 'string'
+                            ? { default: product.name, ts: {} }
+                            : product.name
+                        )}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label>
                 Variant
                 <select
-                  value={this.state.selectedVariantLabel}
+                  value={this.state.selectedVariantId}
                   onChange={(event) =>
-                    this.setState({ selectedVariantLabel: event.target.value })
+                    this.setState({ selectedVariantId: event.target.value })
                   }
                   disabled={!selectedProduct}
                 >
                   {selectedProduct?.variants.map((variant) => {
                     const available = this.getAvailableQuantity(
                       selectedProduct,
+                      variant.id,
                       variantText(variant.label)
                     );
                     return (
                       <option
                         key={variant.id}
-                        value={variantText(variant.label)}
+                        value={variant.id}
                         disabled={
                           !variant.locationPrices.some(
-                            (price) => price.locationId === currentLocation && price.isAvailable
+                            (price) =>
+                              price.locationId === currentLocation &&
+                              price.isAvailable
                           ) || available <= 0
                         }
                       >
@@ -551,14 +602,18 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                   min="0.001"
                   step={selectedVariant?.isWeightBased ? 'any' : '1'}
                   value={this.state.addQuantity}
-                  onChange={(event) => this.setState({ addQuantity: event.target.value })}
+                  onChange={(event) =>
+                    this.setState({ addQuantity: event.target.value })
+                  }
                 />
               </label>
               <button
                 type="button"
                 className="staff-sales-primary"
                 onClick={this.addSelectedProduct}
-                disabled={this.state.saving || !selectedProduct || !selectedVariant}
+                disabled={
+                  this.state.saving || !selectedProduct || !selectedVariant
+                }
               >
                 Add to sale
               </button>
@@ -567,16 +622,24 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
             <div className="staff-sales-table-wrap">
               <table className="staff-sales-table">
                 <thead>
-                  <tr><th>Product</th><th>Variant</th><th>Quantity</th><th>Line total</th><th /></tr>
+                  <tr>
+                    <th>Product</th>
+                    <th>Variant</th>
+                    <th>Quantity</th>
+                    <th>Line total</th>
+                    <th />
+                  </tr>
                 </thead>
                 <tbody>
                   {this.state.draft.products.map((line) => (
                     <tr key={line.id}>
-                      <td>{this.toString(
-                        typeof line.product.name === 'string'
-                          ? { default: line.product.name, ts: {} }
-                          : line.product.name
-                      )}</td>
+                      <td>
+                        {this.toString(
+                          typeof line.product.name === 'string'
+                            ? { default: line.product.name, ts: {} }
+                            : line.product.name
+                        )}
+                      </td>
                       <td>{line.variantLabel || '—'}</td>
                       <td>
                         <input
@@ -585,7 +648,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                           min="0.001"
                           step="any"
                           defaultValue={line.quantity}
-                          onBlur={(event) => this.changeQuantity(line.id, event.target.value)}
+                          onBlur={(event) =>
+                            this.changeQuantity(line.id, event.target.value)
+                          }
                           disabled={this.state.saving}
                         />
                       </td>
@@ -603,7 +668,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                     </tr>
                   ))}
                   {this.state.draft.products.length === 0 && (
-                    <tr><td colSpan={5}>Add products to start the sale.</td></tr>
+                    <tr>
+                      <td colSpan={5}>Add products to start the sale.</td>
+                    </tr>
                   )}
                 </tbody>
               </table>
@@ -614,11 +681,15 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                 Payment method
                 <select
                   value={this.state.paymentMethod}
-                  onChange={(event) => this.setState({ paymentMethod: event.target.value })}
+                  onChange={(event) =>
+                    this.setState({ paymentMethod: event.target.value })
+                  }
                 >
                   <option value="">Select payment method</option>
                   {paymentMethods.map((method) => (
-                    <option key={method} value={method}>{this.ML(method)}</option>
+                    <option key={method} value={method}>
+                      {this.ML(method)}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -629,7 +700,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
                 type="button"
                 className="staff-sales-primary"
                 onClick={() => void this.completeSale()}
-                disabled={this.state.saving || this.state.draft.products.length === 0}
+                disabled={
+                  this.state.saving || this.state.draft.products.length === 0
+                }
               >
                 Complete sale
               </button>
@@ -655,7 +728,9 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
               <input
                 type="date"
                 value={this.state.fromDate}
-                onChange={(event) => this.setState({ fromDate: event.target.value })}
+                onChange={(event) =>
+                  this.setState({ fromDate: event.target.value })
+                }
               />
             </label>
             <label>
@@ -663,14 +738,18 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
               <input
                 type="date"
                 value={this.state.toDate}
-                onChange={(event) => this.setState({ toDate: event.target.value })}
+                onChange={(event) =>
+                  this.setState({ toDate: event.target.value })
+                }
               />
             </label>
             <label>
               Product
               <select
                 value={this.state.productFilter}
-                onChange={(event) => this.setState({ productFilter: event.target.value })}
+                onChange={(event) =>
+                  this.setState({ productFilter: event.target.value })
+                }
               >
                 <option value="">All products</option>
                 {this.state.products.map((product) => (
@@ -688,41 +767,64 @@ class StaffSales extends Proto<StaffSalesProps, StaffSalesState> {
               Payment
               <select
                 value={this.state.paymentFilter}
-                onChange={(event) => this.setState({ paymentFilter: event.target.value })}
+                onChange={(event) =>
+                  this.setState({ paymentFilter: event.target.value })
+                }
               >
                 <option value="">All methods</option>
                 {paymentMethods.map((method) => (
-                  <option key={method} value={method}>{this.ML(method)}</option>
+                  <option key={method} value={method}>
+                    {this.ML(method)}
+                  </option>
                 ))}
               </select>
             </label>
-            <button type="button" className="staff-sales-secondary" onClick={() => void this.applyFilters()}>
+            <button
+              type="button"
+              className="staff-sales-secondary"
+              onClick={() => void this.applyFilters()}
+            >
               Apply filters
             </button>
           </div>
           <div className="staff-sales-table-wrap">
             <table className="staff-sales-table">
               <thead>
-                <tr><th>Date</th><th>Sale</th><th>Products</th><th>Payment</th><th>Total</th></tr>
+                <tr>
+                  <th>Date</th>
+                  <th>Sale</th>
+                  <th>Products</th>
+                  <th>Payment</th>
+                  <th>Total</th>
+                </tr>
               </thead>
               <tbody>
                 {this.state.sales.map((sale) => (
                   <tr key={sale.id}>
                     <td>{this.toLocalDate(sale.createdAt)}</td>
                     <td>{sale.number}</td>
-                    <td>{sale.products.map((line) =>
-                      `${this.toString(
-                        typeof line.product.name === 'string'
-                          ? { default: line.product.name, ts: {} }
-                          : line.product.name
-                      )} × ${line.quantity}`
-                    ).join(', ')}</td>
-                    <td>{sale.paymentMethod ? this.ML(sale.paymentMethod) : '—'}</td>
+                    <td>
+                      {sale.products
+                        .map(
+                          (line) =>
+                            `${this.toString(
+                              typeof line.product.name === 'string'
+                                ? { default: line.product.name, ts: {} }
+                                : line.product.name
+                            )} × ${line.quantity}`
+                        )
+                        .join(', ')}
+                    </td>
+                    <td>
+                      {sale.paymentMethod ? this.ML(sale.paymentMethod) : '—'}
+                    </td>
                     <td>{this.toCurrency(sale.totalPrice)}</td>
                   </tr>
                 ))}
                 {this.state.sales.length === 0 && (
-                  <tr><td colSpan={5}>No sales match these filters.</td></tr>
+                  <tr>
+                    <td colSpan={5}>No sales match these filters.</td>
+                  </tr>
                 )}
               </tbody>
             </table>

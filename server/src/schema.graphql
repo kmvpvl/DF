@@ -210,6 +210,7 @@ type BroadcastRecipient {
 
 type StockBalance {
     productId: String!
+    variantId: ID
     locationId: String!
     physicalBalance: Float!
     reservedBalance: Float!
@@ -221,6 +222,7 @@ type Movement {
     productId: ID!
     batchId: ID
     quantity: Float!
+    variantId: ID
     variantLabel: String
     groupId: ID
     locationId: ID!
@@ -235,6 +237,7 @@ input CreateMovementInput {
     type: String!
     productId: ID!
     batchId: ID
+    variantId: ID
     variantLabel: String
     quantity: Float!
     targetLocationId: ID
@@ -255,6 +258,7 @@ type ProductionOrder {
     status: ProductionOrderStatus!
     productId: ID!
     product: Product!
+    variantId: ID
     variantLabel: String!
     plannedQuantity: Float!
     actualQuantity: Float
@@ -273,6 +277,7 @@ type ProductionOrder {
 
 input CreateProductionOrderInput {
     productId: ID!
+    variantId: ID
     variantLabel: String!
     plannedQuantity: Float
     destinationLocationId: ID
@@ -297,6 +302,7 @@ type ReorderPoint {
     location: Location!
     productId: ID!
     product: Product!
+    variantId: ID
     variantLabel: String!
     minQuantity: Float!
     targetQuantity: Float
@@ -314,6 +320,7 @@ input UpsertReorderPointInput {
     id: ID
     locationId: ID
     productId: ID!
+    variantId: ID
     variantLabel: String!
     minQuantity: Float!
     targetQuantity: Float
@@ -479,6 +486,7 @@ type ProductVariant {
     productId: ID!
     sku: String
     label: MLString! # "100г", "Большая пицца"
+    blocked: Boolean!
     # Логика весового товара
     isWeightBased: Boolean!
     weight: Float! # Шаг веса или дефолтный вес в упаковке
@@ -489,6 +497,7 @@ type ProductVariant {
 
 type ProductStockBalance {
     productId: String!
+    variantId: ID
     variantLabel: String
     locationId: String!
     physical_balance: Float!
@@ -700,6 +709,7 @@ type OrderProduct {
     id: ID!
     orderId: String!
     productId: String!
+    variantId: ID
     quantity: Float!
     dateReady: DateTime
     createdAt: DateTime!
@@ -784,6 +794,7 @@ input OrderProductInput {
     id: ID
     orderId: String
     productId: String!
+    variantId: ID
     quantity: Float!
     dateReady: DateTime
     createdAt: DateTime
@@ -1188,7 +1199,11 @@ type Query {
     nextBatchPreview(productId: ID!): BatchNumberPreview!
     searchSamples(input: SearchSamplesInput!): [Sample!]!
     movements(fromDate: String, toDate: String): [Movement!]!
-    productionOrders(status: ProductionOrderStatus, fromDate: String, toDate: String): [ProductionOrder!]!
+    productionOrders(
+        status: ProductionOrderStatus
+        fromDate: String
+        toDate: String
+    ): [ProductionOrder!]!
     reorderPoints(locationId: ID, productId: ID): [ReorderPoint!]!
     costSettings: CostSettings!
     getPublicProductsWithStock(locationId: String): [PublicProduct!]!
@@ -1202,17 +1217,11 @@ type Query {
         productId: ID
         paymentMethod: String
     ): [Order!]!
-    conversations(
-        locationId: ID
-        status: ConversationStatus
-    ): [Conversation!]!
+    conversations(locationId: ID, status: ConversationStatus): [Conversation!]!
     conversationsForOrder(orderId: ID!): [Conversation!]!
     conversation(id: ID!): Conversation
     myBroadcasts: [BroadcastRecipient!]!
-    broadcasts(
-        locationId: ID!
-        status: BroadcastStatus
-    ): [BroadcastCampaign!]!
+    broadcasts(locationId: ID!, status: BroadcastStatus): [BroadcastCampaign!]!
     broadcastCampaign(id: ID!): BroadcastCampaign
     locationSubscription(locationId: ID!): LocationSubscription
     myVerifiedDeliveryAddress: VerifiedDeliveryAddress
@@ -1225,7 +1234,10 @@ type Mutation {
     claimCourierOrder(orderId: ID!): Order
     createMovement(input: CreateMovementInput!): Movement!
     createProductionOrder(input: CreateProductionOrderInput!): ProductionOrder!
-    updateProductionOrder(id: ID!, input: UpdateProductionOrderInput!): ProductionOrder!
+    updateProductionOrder(
+        id: ID!
+        input: UpdateProductionOrderInput!
+    ): ProductionOrder!
     completeProductionOrder(id: ID!, actualQuantity: Float!): ProductionOrder!
     upsertReorderPoint(input: UpsertReorderPointInput!): ReorderPoint!
     deleteReorderPoint(id: ID!): Boolean!

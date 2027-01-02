@@ -9,15 +9,14 @@ import { OrderService } from './order.service.js';
 import { STAFF_ROLES, authorize } from '../utils/auth.js';
 import { ProductionService } from './production.service.js';
 
-const PAYMENT_METHODS = [
-    'ONLINE',
-    'CARD',
-    'CASH',
-    'BANK_TRANSFER_7_DAYS',
-];
+const PAYMENT_METHODS = ['ONLINE', 'CARD', 'CASH', 'BANK_TRANSFER_7_DAYS'];
 
-function lineKey(productId: string, variantLabel?: string | null): string {
-    return `${productId}:${variantLabel ?? ''}`;
+function lineKey(
+    productId: string,
+    variantId?: string | null,
+    variantLabel?: string | null
+): string {
+    return `${productId}:${variantId ?? variantLabel ?? ''}`;
 }
 
 export class CashierService {
@@ -63,7 +62,8 @@ export class CashierService {
             },
             include: { products: true },
         });
-        if (!order) throw new Error('Cashier draft not found or no longer active');
+        if (!order)
+            throw new Error('Cashier draft not found or no longer active');
         return order;
     }
 
@@ -81,7 +81,11 @@ export class CashierService {
         });
         const currentReserved = new Map<string, number>();
         for (const line of existingLines) {
-            const key = lineKey(line.productId, line.variantLabel);
+            const key = lineKey(
+                line.productId,
+                line.variantId,
+                line.variantLabel
+            );
             currentReserved.set(
                 key,
                 (currentReserved.get(key) ?? 0) + line.quantity
@@ -95,14 +99,18 @@ export class CashierService {
             const balance = balances.find(
                 (item) =>
                     item.productId === line.productId &&
-                    item.variantLabel === (line.variantLabel ?? null)
+                    (line.variantId
+                        ? item.variantId === line.variantId ||
+                          (!item.variantId &&
+                              item.variantLabel === (line.variantLabel ?? null))
+                        : item.variantLabel === (line.variantLabel ?? null))
             );
             const available =
                 (balance
                     ? balance.physical_balance - balance.reserved_balance
                     : 0) +
                 (currentReserved.get(
-                    lineKey(line.productId, line.variantLabel)
+                    lineKey(line.productId, line.variantId, line.variantLabel)
                 ) ?? 0);
             if (line.quantity > available) {
                 throw new Error(
@@ -122,10 +130,12 @@ export class CashierService {
         if (existing) return existing;
 
         const numberInt =
-            (await ctx.prisma.order.aggregate({
-                where: { locationId },
-                _max: { numberInt: true },
-            }))._max.numberInt ?? 0;
+            (
+                await ctx.prisma.order.aggregate({
+                    where: { locationId },
+                    _max: { numberInt: true },
+                })
+            )._max.numberInt ?? 0;
         const number = `POS-${Date.now()}-${randomBytes(3).toString('hex')}`;
         return ctx.prisma.order.create({
             data: {
@@ -155,10 +165,15 @@ export class CashierService {
             if (!Number.isFinite(line.quantity) || line.quantity <= 0) {
                 throw new Error('Quantity must be greater than zero');
             }
-            const key = lineKey(line.productId, line.variantLabel);
+            const key = lineKey(
+                line.productId,
+                line.variantId,
+                line.variantLabel
+            );
             const existing = normalized.get(key);
             normalized.set(key, {
                 productId: line.productId,
+                variantId: line.variantId ?? null,
                 variantLabel: line.variantLabel ?? null,
                 quantity: line.quantity + (existing?.quantity ?? 0),
             });
@@ -205,6 +220,7 @@ export class CashierService {
                         data: pricedLines.map((line) => ({
                             orderId,
                             productId: line.productId,
+                            variantId: line.variantId,
                             quantity: line.quantity,
                             variantLabel: line.variantLabel,
                             sortOrder: line.sortOrder,
@@ -276,7 +292,9 @@ export class CashierService {
                     !PAYMENT_METHODS.includes(method) ||
                     !availableMethods.includes(method)
                 ) {
-                    throw new Error('Payment method is not available at this location');
+                    throw new Error(
+                        'Payment method is not available at this location'
+                    );
                 }
 
                 await this.assertAvailability(
@@ -296,6 +314,7 @@ export class CashierService {
                     data: draft.products.map((product) => ({
                         type: MovementType.SALE,
                         productId: product.productId,
+                        variantId: product.variantId,
                         batchId: null,
                         variantLabel: product.variantLabel,
                         quantity: product.quantity,
@@ -332,27 +351,27 @@ export class CashierService {
                 ProductionService.ensureReplenishment(
                     locationId,
                     product.productId,
-                    product.variantLabel
+                    product.variantLabel,
+                    product.variantId
                 )
             )
         );
         return completedOrder;
     }
 
-    static async sales(
-        ctx: GraphQLContext,
-        filters: CashierSalesFilters = {}
-    ) {
+    static async sales(ctx: GraphQLContext, filters: CashierSalesFilters = {}) {
         const { locationId } = await this.authorizeCashier(ctx);
         const createdAt: Prisma.DateTimeFilter = {};
         if (filters.fromDate) {
             const from = new Date(filters.fromDate);
-            if (!Number.isFinite(from.getTime())) throw new Error('Invalid fromDate');
+            if (!Number.isFinite(from.getTime()))
+                throw new Error('Invalid fromDate');
             createdAt.gte = from;
         }
         if (filters.toDate) {
             const to = new Date(filters.toDate);
-            if (!Number.isFinite(to.getTime())) throw new Error('Invalid toDate');
+            if (!Number.isFinite(to.getTime()))
+                throw new Error('Invalid toDate');
             to.setHours(23, 59, 59, 999);
             createdAt.lte = to;
         }

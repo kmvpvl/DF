@@ -59,6 +59,7 @@ export class ProductService {
             orderBy: { name: 'asc' },
             include: {
                 variants: {
+                    where: { blocked: false },
                     include: {
                         locationPrices: true,
                     },
@@ -237,46 +238,88 @@ export class ProductService {
 
                 // Update nested relations if they are provided in input
                 if (input.variants) {
-                    await tx.productVariant.deleteMany({
+                    const currentVariants = await tx.productVariant.findMany({
                         where: { productId: id },
+                        select: { id: true },
                     });
-                    // Используем обычный create для создания вариантов по одному,
-                    // так как это может быть надежнее и не требует отдельного вызова createMany,
-                    // а также для того, чтобы избежать потенциальных проблем с таймаутом
-                    // при выполнении больших операций внутри транзакции.
-                    await Promise.all(
-                        input.variants.map((v) =>
-                            tx.productVariant.create({
+                    const currentIds = new Set(
+                        currentVariants.map((variant) => variant.id)
+                    );
+                    const inputIds = input.variants.flatMap((variant) =>
+                        variant.id ? [variant.id] : []
+                    );
+                    if (new Set(inputIds).size !== inputIds.length) {
+                        throw new Error('Duplicate product variant id');
+                    }
+                    if (
+                        inputIds.some((variantId) => !currentIds.has(variantId))
+                    ) {
+                        throw new Error(
+                            'Product variant does not belong to this product'
+                        );
+                    }
+
+                    const retainedIds = new Set(inputIds);
+                    await tx.productVariant.updateMany({
+                        where: {
+                            productId: id,
+                            ...(retainedIds.size > 0
+                                ? { id: { notIn: [...retainedIds] } }
+                                : {}),
+                        },
+                        data: { blocked: true },
+                    });
+
+                    for (const variant of input.variants) {
+                        const variantData = {
+                            sku: variant.sku,
+                            label: variant.label as any,
+                            isWeightBased: variant.isWeightBased,
+                            weight: variant.weight,
+                            weightUnit: variant.weightUnit,
+                            blocked: false,
+                        };
+                        const locationPriceData = variant.locationPrices.map(
+                            (price) => ({
+                                locationId: price.locationId,
+                                individualPrice: price.individualPrice,
+                                individualCompareAtPrice:
+                                    price.individualCompareAtPrice,
+                                legalEntityCompareAtPrice:
+                                    price.legalEntityCompareAtPrice,
+                                discountEndsAt: price.discountEndsAt
+                                    ? new Date(price.discountEndsAt)
+                                    : null,
+                                individualDiscounts:
+                                    price.individualDiscounts as any,
+                                legalEntityPrice: price.legalEntityPrice,
+                                legalDiscounts: price.legalDiscounts as any,
+                            })
+                        );
+
+                        if (variant.id) {
+                            await tx.productVariant.update({
+                                where: { id: variant.id },
                                 data: {
-                                    productId: id,
-                                    sku: v.sku,
-                                    label: v.label as any,
-                                    isWeightBased: v.isWeightBased,
-                                    weight: v.weight,
-                                    weightUnit: v.weightUnit,
+                                    ...variantData,
                                     locationPrices: {
-                                        create: v.locationPrices.map((p) => ({
-                                            locationId: p.locationId,
-                                            individualPrice: p.individualPrice,
-                                            individualCompareAtPrice:
-                                                p.individualCompareAtPrice,
-                                            legalEntityCompareAtPrice:
-                                                p.legalEntityCompareAtPrice,
-                                            discountEndsAt: p.discountEndsAt
-                                                ? new Date(p.discountEndsAt)
-                                                : null,
-                                            individualDiscounts:
-                                                p.individualDiscounts as any,
-                                            legalEntityPrice:
-                                                p.legalEntityPrice,
-                                            legalDiscounts:
-                                                p.legalDiscounts as any,
-                                        })),
+                                        deleteMany: {},
+                                        create: locationPriceData,
                                     },
                                 },
-                            })
-                        )
-                    );
+                            });
+                        } else {
+                            await tx.productVariant.create({
+                                data: {
+                                    ...variantData,
+                                    productId: id,
+                                    locationPrices: {
+                                        create: locationPriceData,
+                                    },
+                                },
+                            });
+                        }
+                    }
                 }
 
                 if (input.modifierGroups) {
@@ -327,6 +370,7 @@ export class ProductService {
             where: { id: deb.id },
             include: {
                 variants: {
+                    where: { blocked: false },
                     include: {
                         locationPrices: true,
                     },
@@ -463,6 +507,7 @@ export class ProductService {
                 companyId: companyId,
                 variants: {
                     some: {
+                        blocked: false,
                         locationPrices: {
                             some: {
                                 locationId: locationId
@@ -482,6 +527,7 @@ export class ProductService {
             include: {
                 stockBalances: true,
                 variants: {
+                    where: { blocked: false },
                     include: {
                         locationPrices: true,
                     },
@@ -639,6 +685,7 @@ export class ProductService {
             },
             include: {
                 variants: {
+                    where: { blocked: false },
                     include: {
                         locationPrices: true,
                     },

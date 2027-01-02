@@ -8,6 +8,7 @@ const INITIAL_QUERY = `
       id
       type
       quantity
+      variantId
       variantLabel
       createdAt
       locationId
@@ -41,12 +42,12 @@ const CREATE_MOVEMENT_MUTATION = `
 interface MovementProduct {
   id: string;
   name: IMLString | string;
-  variants: { 
-    id: string; 
-    label: IMLString,     
+  variants: {
+    id: string;
+    label: IMLString;
     weight: number;
     weightUnit: string;
- }[];
+  }[];
 }
 
 interface MovementBatch {
@@ -58,6 +59,7 @@ interface MovementRecord {
   id: string;
   type: string;
   quantity: number;
+  variantId?: string | null;
   variantLabel: string | null;
   createdAt: string;
   locationId: string;
@@ -76,6 +78,7 @@ interface StaffMovementsState extends IProtoState {
   products: MovementProduct[];
   type: string;
   productId: string;
+  variantId: string;
   variantLabel: string;
   batchId: string;
   quantity: string;
@@ -125,6 +128,7 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
     products: [],
     type: 'PURCHASE',
     productId: '',
+    variantId: '',
     variantLabel: '',
     batchId: '',
     quantity: '',
@@ -186,6 +190,7 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
         input: {
           type: this.state.type,
           productId: this.state.productId,
+          variantId: this.state.variantId || null,
           variantLabel: this.state.variantLabel || null,
           batchId: this.state.batchId || null,
           quantity,
@@ -231,7 +236,9 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
       typeFilter === 'ALL'
         ? movements
         : movements.filter((movement) => movement.type === typeFilter);
-    const curProduct = this.state.products.find(p=> p.id === this.state.productId)
+    const curProduct = this.state.products.find(
+      (p) => p.id === this.state.productId
+    );
 
     return (
       <div className="section-inner tool-page-inner">
@@ -267,6 +274,7 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
               onChange={(event: ChangeEvent<HTMLSelectElement>) =>
                 this.setState({
                   productId: event.target.value,
+                  variantId: '',
                   variantLabel: '',
                 })
               }
@@ -288,14 +296,24 @@ class StaffMovements extends Proto<IProtoProps, StaffMovementsState> {
               <span>Вариант</span>
               <select
                 required
-                value={this.state.variantLabel}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) =>
-                  this.setState({ variantLabel: event.target.value })
-                }
+                value={this.state.variantId}
+                onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                  const variant = curProduct.variants.find(
+                    (item) => item.id === event.target.value
+                  );
+                  this.setState({
+                    variantId: event.target.value,
+                    variantLabel: variant
+                      ? typeof variant.label === 'string'
+                        ? variant.label
+                        : variant.label.default
+                      : '',
+                  });
+                }}
               >
                 <option value="">Без варианта</option>
-                {curProduct?.variants.map(variant => (
-                  <option key={`${this.state.productId}_${typeof variant.label === "string"?variant.label:variant.label.default}`} value={typeof variant.label === "string"?variant.label:variant.label.default}>
+                {curProduct?.variants.map((variant) => (
+                  <option key={variant.id} value={variant.id}>
                     {`${this.toString(variant.label)} - ${variant.weight}${variant.weightUnit}`}
                   </option>
                 ))}

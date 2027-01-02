@@ -95,11 +95,7 @@ const REMOVE_PUSH_SUBSCRIPTION_MUTATION = `
 const getPushSubscriptionEndpoints = (
   value: User['pushSubscription']
 ): string[] => {
-  const subscriptions = Array.isArray(value)
-    ? value
-    : value
-      ? [value]
-      : [];
+  const subscriptions = Array.isArray(value) ? value : value ? [value] : [];
   return subscriptions.flatMap((subscription) => {
     if (
       typeof subscription !== 'object' ||
@@ -157,6 +153,7 @@ query {
     ${PUBLIC_PRODUCT_FIELDS}
     stockBalances {
       productId
+      variantId
       variantLabel
       locationId
       physical_balance
@@ -259,7 +256,8 @@ class App extends Proto<AppProps, AppState> {
       const savedLocationIsValid = locations.some(
         (location) => location.id === savedLocationId
       );
-      let currentLocation = requestedLocation?.id ??
+      let currentLocation =
+        requestedLocation?.id ??
         (savedLocationIsValid ? savedLocationId : null);
       if (savedLocationId && !savedLocationIsValid) {
         localStorage.removeItem(LOCATION_STORAGE_KEY);
@@ -341,9 +339,9 @@ class App extends Proto<AppProps, AppState> {
       this.setState({
         isPushSubscribedOnCurrentDevice: Boolean(
           subscription &&
-            getPushSubscriptionEndpoints(user.pushSubscription).includes(
-              subscription.endpoint
-            )
+          getPushSubscriptionEndpoints(user.pushSubscription).includes(
+            subscription.endpoint
+          )
         ),
       });
     } catch (error) {
@@ -370,7 +368,14 @@ class App extends Proto<AppProps, AppState> {
   };
 
   private navigateTo = (
-    path: '/' | '/tool' | '/customer' | '/customer/Conversations' | '/courier' | '/courier/Orders' | '/courier/Conversations'
+    path:
+      | '/'
+      | '/tool'
+      | '/customer'
+      | '/customer/Conversations'
+      | '/courier'
+      | '/courier/Orders'
+      | '/courier/Conversations'
   ) => {
     if (window.location.pathname !== path) {
       window.history.pushState({}, '', path);
@@ -533,6 +538,7 @@ class App extends Proto<AppProps, AppState> {
           id
           orderId
           productId
+          variantId
           quantity
           dateReady
           createdAt
@@ -590,6 +596,7 @@ class App extends Proto<AppProps, AppState> {
             id
             orderId
             productId
+            variantId
             quantity
             dateReady
             createdAt
@@ -619,6 +626,7 @@ class App extends Proto<AppProps, AppState> {
           customerName: this.state.user?.fullName,
           products: basket.products.map((p) => ({
             productId: p.productId,
+            variantId: p.variantId,
             quantity: p.quantity,
             sortOrder: p.sortOrder,
             variantLabel: p.variantLabel,
@@ -676,7 +684,9 @@ class App extends Proto<AppProps, AppState> {
       !updatedBasket.products.some((el) => {
         if (
           el.productId === product.productId &&
-          el.variantLabel === product.variantLabel
+          (product.variantId
+            ? el.variantId === product.variantId
+            : el.variantLabel === product.variantLabel)
         ) {
           el.quantity += 1;
           return true;
@@ -685,6 +695,7 @@ class App extends Proto<AppProps, AppState> {
     ) {
       updatedBasket.products.push({
         productId: product.productId!,
+        variantId: product.variantId,
         quantity: 1,
         sortOrder: updatedBasket.products.length,
         variantLabel: product.variantLabel,
@@ -843,6 +854,7 @@ class App extends Proto<AppProps, AppState> {
           const product = this.state.pendingProduct;
           this.addToBasket({
             productId: product.productId,
+            variantId: product.variantId,
             quantity: 1,
             variantLabel: product.variantLabel,
           });
@@ -915,7 +927,11 @@ class App extends Proto<AppProps, AppState> {
     });
   };
 
-  handleIncreaseBasketItemQty = (id: string, variantLabel?: string) => {
+  handleIncreaseBasketItemQty = (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => {
     this.setState((prevState) => {
       return {
         ...prevState,
@@ -925,7 +941,10 @@ class App extends Proto<AppProps, AppState> {
           products: prevState.basket?.products.map((el) => ({
             ...el,
             quantity:
-              el.productId === id && el.variantLabel === variantLabel
+              el.productId === id &&
+              (variantId
+                ? el.variantId === variantId
+                : el.variantLabel === variantLabel)
                 ? el.quantity + 1
                 : el.quantity,
           }))!,
@@ -934,7 +953,11 @@ class App extends Proto<AppProps, AppState> {
     });
   };
 
-  handleDecreaseBasketItemQty = (id: string, variantLabel?: string) => {
+  handleDecreaseBasketItemQty = (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => {
     this.setState((prevState) => {
       return {
         ...prevState,
@@ -945,7 +968,10 @@ class App extends Proto<AppProps, AppState> {
             .basket!.products.map((el) => ({
               ...el,
               quantity:
-                el.productId === id && el.variantLabel === variantLabel
+                el.productId === id &&
+                (variantId
+                  ? el.variantId === variantId
+                  : el.variantLabel === variantLabel)
                   ? el.quantity - 1
                   : el.quantity,
             }))
@@ -955,7 +981,11 @@ class App extends Proto<AppProps, AppState> {
     });
   };
 
-  handleRemoveBasketItem = (id: string, variantlabel?: string) => {
+  handleRemoveBasketItem = (
+    id: string,
+    variantId?: string | null,
+    variantLabel?: string
+  ) => {
     this.setState((prevState) => {
       return {
         ...prevState,
@@ -967,7 +997,10 @@ class App extends Proto<AppProps, AppState> {
             .map((el) => ({
               ...el,
               quantity:
-                el.productId === id && el.variantLabel === variantlabel
+                el.productId === id &&
+                (variantId
+                  ? el.variantId === variantId
+                  : el.variantLabel === variantLabel)
                   ? 0
                   : el.quantity,
             }))
@@ -1117,18 +1150,15 @@ class App extends Proto<AppProps, AppState> {
         endpoint: subscription.endpoint,
       });
       this.sessionRestoreRequestId += 1;
-      this.setState(
-        (state) => ({
-          user: state.user
-            ? {
-                ...state.user,
-                pushSubscription:
-                  data.removePushSubscription.pushSubscription,
-              }
-            : state.user,
-          isPushSubscribedOnCurrentDevice: false,
-        })
-      );
+      this.setState((state) => ({
+        user: state.user
+          ? {
+              ...state.user,
+              pushSubscription: data.removePushSubscription.pushSubscription,
+            }
+          : state.user,
+        isPushSubscribedOnCurrentDevice: false,
+      }));
       await subscription.unsubscribe();
     } catch (error) {
       console.error('Failed to unsubscribe this device from push:', error);
@@ -1283,7 +1313,9 @@ class App extends Proto<AppProps, AppState> {
             )
           }
         />
-        <main className={isToolPage || isCourierPage ? 'staff-main' : undefined}>
+        <main
+          className={isToolPage || isCourierPage ? 'staff-main' : undefined}
+        >
           {isCourierPage ? (
             isCourierUser ? (
               <Courier

@@ -182,15 +182,15 @@ model User {
 }
 
 model Courier {
-  id                    String   @id @default(cuid())
-  userId                String   @unique
-  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  baseLocation          Json
-  maxDeliveryRadiusKm   Float
-  isAvailable           Boolean  @default(false)
-  orders                Order[]  @relation("CourierOrders")
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseLocation        Json
+  maxDeliveryRadiusKm Float
+  isAvailable         Boolean  @default(false)
+  orders              Order[]  @relation("CourierOrders")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 }
 
 model Equipment {
@@ -307,6 +307,7 @@ model ProductVariant {
   productId String
   sku       String?
   label     Json // IMLString: "100г", "Большая", "Сырный борт"
+  blocked   Boolean @default(false)
 
   // Логика весового товара
   isWeightBased Boolean @default(false) // true - если продается на вес (цена за кг)
@@ -314,8 +315,13 @@ model ProductVariant {
   weightUnit    String  @default("g") // "g", "kg"
 
   // Связи
-  product        Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
-  locationPrices LocationVariantConfig[]
+  product           Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  locationPrices    LocationVariantConfig[]
+  orderProducts     OrderProduct[]
+  movements         Movement[]
+  productionOrders  ProductionOrder[]
+  reorderPoints     ReorderPoint[]
+  stockFreeBalances StockFreeBalance[]
 
   @@index([productId])
 }
@@ -368,11 +374,11 @@ model LocationVariantConfig {
   variantId  String
 
   // Ценообразование (Физлица / Юрлица)
-  individualPrice              Float
-  legalEntityPrice             Float?
-  individualCompareAtPrice     Float?
-  legalEntityCompareAtPrice    Float?
-  discountEndsAt               DateTime?
+  individualPrice           Float
+  legalEntityPrice          Float?
+  individualCompareAtPrice  Float?
+  legalEntityCompareAtPrice Float?
+  discountEndsAt            DateTime?
 
   // Скидочные тиры (Хранятся в JSON массиве: [{threshold: 10, discount: 5}])
   individualDiscounts Json? @default("[]")
@@ -631,21 +637,24 @@ model BroadcastRecipient {
 }
 
 model OrderProduct {
-  id           String    @id @default(cuid())
+  id           String          @id @default(cuid())
   orderId      String
   productId    String
+  variantId    String?
   quantity     Float
   dateReady    DateTime?
-  order        Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product      Product   @relation(fields: [productId], references: [id])
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product      Product         @relation(fields: [productId], references: [id])
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
   sortOrder    Int
   variantLabel String?
   price        Float
 
   @@index([orderId], map: "OrderProduct_orderId_fkey")
   @@index([productId], map: "OrderProduct_productId_fkey")
+  @@index([variantId])
 }
 
 model Sample {
@@ -708,20 +717,24 @@ model Movement {
   id        String       @id @default(cuid())
   type      MovementType
   productId String
+  variantId String?
   batchId   String?
   quantity  Float
   createdAt DateTime     @default(now())
 
-  product      Product        @relation(fields: [productId], references: [id])
+  product      Product         @relation(fields: [productId], references: [id])
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   variantLabel String?
-  batch        Batch?         @relation(fields: [batchId], references: [id])
+  batch        Batch?          @relation(fields: [batchId], references: [id])
   locationId   String
-  location     Location       @relation(fields: [locationId], references: [id])
+  location     Location        @relation(fields: [locationId], references: [id])
   // Опционально: ссылка на группу перемещения
   groupId      String?
-  group        MovementGroup? @relation(fields: [groupId], references: [id])
+  group        MovementGroup?  @relation(fields: [groupId], references: [id])
   userId       String?
-  user         User?          @relation(fields: [userId], references: [id])
+  user         User?           @relation(fields: [userId], references: [id])
+
+  @@index([variantId])
 }
 
 model MovementGroup {
@@ -751,6 +764,8 @@ model ProductionOrder {
   status                ProductionOrderStatus @default(PLANNED)
   productId             String
   product               Product               @relation(fields: [productId], references: [id])
+  variantId             String?
+  variant               ProductVariant?       @relation(fields: [variantId], references: [id], onDelete: SetNull)
   variantLabel          String
   plannedQuantity       Float
   actualQuantity        Float?
@@ -766,40 +781,46 @@ model ProductionOrder {
   updatedAt             DateTime              @updatedAt
 
   @@index([locationId])
+  @@index([variantId])
   @@index([destinationLocationId])
   @@index([status])
   @@index([dueAt])
 }
 
 model ReorderPoint {
-  id               String   @id @default(cuid())
+  id               String          @id @default(cuid())
   locationId       String
-  location         Location @relation(fields: [locationId], references: [id])
+  location         Location        @relation(fields: [locationId], references: [id])
   productId        String
-  product          Product  @relation(fields: [productId], references: [id])
+  product          Product         @relation(fields: [productId], references: [id])
+  variantId        String?
+  variant          ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
   variantLabel     String
   minQuantity      Float
   targetQuantity   Float?
   minOrderQuantity Float?
   leadTimeHours    Int?
-  isActive         Boolean  @default(true)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  isActive         Boolean         @default(true)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@unique([locationId, productId, variantLabel])
   @@index([productId])
+  @@index([variantId])
   @@index([isActive])
 }
 
 view StockFreeBalance {
   productId        String
+  variantId        String?
   variantLabel     String?
   locationId       String
   physical_balance Float
   reserved_balance Float
-  product          Product @relation(fields: [productId], references: [id])
+  product          Product         @relation(fields: [productId], references: [id])
+  variant          ProductVariant? @relation(fields: [variantId], references: [id])
 
-  @@unique([productId, locationId, variantLabel]) // Нужно для Prisma, чтобы модель была валидной
+  @@unique([productId, locationId, variantId, variantLabel]) // Нужно для Prisma, чтобы модель была валидной
   @@map("view_stock_free_balance") // Имя таблицы в БД
 }
 

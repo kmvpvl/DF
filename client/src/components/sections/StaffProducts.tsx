@@ -2178,12 +2178,12 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
   };
 
   private removeVariant = (idx: number) => {
-    this.setState((prev) => ({
+    this.setState({
       form: {
-        ...prev.form,
-        variants: prev.form.variants.filter((_, i) => i !== idx),
+        ...this.state.form,
+        variants: this.state.form.variants.filter((_, i) => i !== idx),
       },
-    }));
+    });
   };
 
   private updateVariant = (idx: number, updatedVariant: IProductVariant) => {
@@ -2628,7 +2628,7 @@ class StaffProducts extends Proto<IStaffProductsProps, IStaffProductsState> {
                     form.variants?.map((variant, idx) => (
                       <ProductVariantEditor
                         locations={this.props.companyInfo!.locations}
-                        key={idx}
+                        key={`${idx}-${variant.id}`}
                         variant={variant}
                         onChange={(updated) => this.updateVariant(idx, updated)}
                         onRemove={() => this.removeVariant(idx)}

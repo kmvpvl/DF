@@ -7,6 +7,19 @@ import { CreateMovementInput } from '@df/types/movement';
 import { ProductionService } from './production.service.js';
 
 export class MovementService {
+    private static async assertVariantProduct(
+        client: typeof prisma,
+        productId: string,
+        variantId?: string | null
+    ) {
+        if (!variantId) return;
+        const variant = await client.productVariant.findFirst({
+            where: { id: variantId, productId },
+            select: { id: true },
+        });
+        if (!variant) throw new Error('Product variant does not belong to this product');
+    }
+
     static async getAll(
         ctx: GraphQLContext,
         fromDate?: string,
@@ -92,6 +105,7 @@ export class MovementService {
             {
                 type: data.type,
                 productId: data.productId,
+                variantId: data.variantId,
                 batchId: data.batchId,
                 variantLabel: data.variantLabel,
                 quantity: data.quantity,
@@ -105,6 +119,11 @@ export class MovementService {
         data: CreateMovementInput,
         ctx: GraphQLContext
     ) {
+        await this.assertVariantProduct(
+            prisma,
+            data.productId,
+            data.variantId
+        );
         const sourceLocationId =
             data.type === MovementType.MOVE_OUT
                 ? ctx.locationId!
@@ -131,6 +150,7 @@ export class MovementService {
                     data: {
                         type: MovementType.MOVE_OUT,
                         productId: data.productId,
+                        variantId: data.variantId || null,
                         batchId: data.batchId || null,
                         quantity: data.quantity,
                         variantLabel: data.variantLabel || null,
@@ -143,6 +163,7 @@ export class MovementService {
                     data: {
                         type: MovementType.MOVE_IN,
                         productId: data.productId,
+                        variantId: data.variantId || null,
                         batchId: data.batchId || null,
                         quantity: data.quantity,
                         variantLabel: data.variantLabel || null,
@@ -154,13 +175,14 @@ export class MovementService {
             ]);
 
             return movements[0];
-            });
-            await ProductionService.ensureReplenishment(
-                sourceLocationId,
-                data.productId,
-                data.variantLabel
-            );
-            return movement;
+        });
+        await ProductionService.ensureReplenishment(
+            sourceLocationId,
+            data.productId,
+            data.variantLabel,
+            data.variantId
+        );
+        return movement;
     }
 
     /**
@@ -174,9 +196,15 @@ export class MovementService {
     ) {
         const client = tx || prisma;
         await authorize(ctx, Role.EMPLOYEE);
+        await this.assertVariantProduct(
+            client,
+            data.productId,
+            data.variantId
+        );
         const movementData = {
             type: data.type,
             productId: data.productId,
+            variantId: data.variantId || null,
             batchId: data.batchId || null,
             variantLabel: data.variantLabel || null,
             quantity: data.quantity,
@@ -194,7 +222,8 @@ export class MovementService {
             await ProductionService.ensureReplenishment(
                 movementData.locationId,
                 movementData.productId,
-                movementData.variantLabel
+                movementData.variantLabel,
+                movementData.variantId
             );
         }
         return movement;
