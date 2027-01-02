@@ -11,6 +11,7 @@ import StaffConversations from './StaffConversations';
 import StaffSales from './StaffSales';
 import StaffProductionOrders from './StaffProductionOrders';
 import StaffReorderPoints from './StaffReorderPoints';
+import StaffProcurement from './StaffProcurement';
 
 interface ToolProps extends IProtoProps {
   activeChapter: string;
@@ -76,6 +77,8 @@ class Tool extends Proto<ToolProps, ToolState> {
             companyInfo={companyInfo}
             currentLocation={currentLocation}
           />
+        ) : activeChapter === 'Procurement plan' ? (
+          <StaffProcurement currentLocation={currentLocation} />
         ) : (
           <div className="section-inner tool-page-inner">
             <p className="section-label">Staff</p>

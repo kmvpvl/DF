@@ -59,6 +59,7 @@ import {
 import { CreateMaterialInput, UpdateMaterialInput } from '@df/types/material';
 import { CreateMovementInput } from '@df/types/movement';
 import { ProductionService } from './services/production.service.js';
+import { ProcurementService } from './services/procurement.service.js';
 import type {
     CreateProductionOrderInput,
     UpdateProductionOrderInput,
@@ -262,6 +263,20 @@ const resolvers = {
                 args.locationId,
                 args.productId
             ),
+        procurementPlan: async (
+            _: unknown,
+            {
+                filter,
+            }: {
+                filter: {
+                    locationId?: string;
+                    dueFrom?: string;
+                    dueTo?: string;
+                    expandSubProducts?: boolean;
+                };
+            },
+            ctx: GraphQLContext
+        ) => ProcurementService.getProcurementPlan(ctx, filter),
         userById: async (_: unknown, { id }: { id: string }) => {
             return await prisma.user.findFirst({
                 where: { id, blocked: false },

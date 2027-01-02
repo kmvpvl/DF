@@ -100,6 +100,7 @@ export interface ProductBaseData {
   batchPrefix?: string;
   chapters?: string[];
   priority?: number;
+  /** @deprecated Use ProductVariant.weight instead. */
   standardDose?: number;
   units?: IMLString;
 

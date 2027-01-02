@@ -282,6 +282,7 @@ model Product {
   modifierGroups     ProductModifierGroup[]
   locationConfigs    LocationProductConfig[]
   ingredients        Ingredient[]
+  /// @deprecated Use ProductVariant.weight instead.
   standardDose       Float                   @default(100.0) // Добавили стандартную порцию
   units              Json?
   movements          Movement[]

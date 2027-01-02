@@ -63,6 +63,7 @@ const TOOL_CHAPTER_CONFIG: ToolChapterConfig[] = [
   { id: 'Orders', icon: '🧾', group: 'orders' },
   { id: 'Production orders', icon: '🏭', group: 'orders' },
   { id: 'Reorder points', icon: '📉', group: 'orders' },
+  { id: 'Procurement plan', icon: '🛒', group: 'orders' },
   { id: 'Sales', icon: '💳', group: 'orders' },
   { id: 'Movements', icon: '🔄', group: 'warehouse' },
   { id: 'Batches', icon: '🥣', group: 'warehouse' },

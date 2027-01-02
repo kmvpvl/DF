@@ -317,6 +317,51 @@ type ReorderPoint {
     updatedAt: DateTime!
 }
 
+type ProcurementSourceOrder {
+    id: ID!
+    orderNumber: String!
+    dueAt: String
+    plannedQuantity: Float!
+    requiredConsumptionQty: Float!
+}
+
+type ProcurementPlanItem {
+    materialId: ID!
+    materialName: String!
+    locationId: ID!
+    selfProduced: Boolean!
+    requiredConsumptionQty: Float!
+    consumptionUnit: String!
+    toPurchaseQty: Float
+    purchaseUnit: String!
+    toPurchaseUnitsCeil: Int
+    unitPrice: Float!
+    VAT: Float!
+    estimatedCost: Float
+    sourceOrders: [ProcurementSourceOrder!]!
+}
+
+type ProcurementPlanWarning {
+    code: String!
+    message: String!
+    orderId: ID
+    orderNumber: String
+    productId: ID
+}
+
+type ProcurementPlanResult {
+    items: [ProcurementPlanItem!]!
+    totalEstimatedCost: Float
+    warnings: [ProcurementPlanWarning!]!
+}
+
+input ProcurementPlanFilterInput {
+    locationId: ID
+    dueFrom: String
+    dueTo: String
+    expandSubProducts: Boolean = true
+}
+
 input UpsertReorderPointInput {
     id: ID
     locationId: ID
@@ -468,7 +513,7 @@ type Product {
     sugarsGrams: Float!
     fiberGrams: Float!
     saltGrams: Float!
-    standardDose: Float!
+    standardDose: Float! @deprecated(reason: "Use ProductVariant.weight instead.")
     units: JSON
     tags: JSON!
     photos: JSON!
@@ -515,7 +560,7 @@ type PublicProduct {
     chapters: [ID!]!
     isPublic: Boolean!
     priority: Int!
-    standardDose: Float!
+    standardDose: Float! @deprecated(reason: "Use ProductVariant.weight instead.")
     units: MLString
     variants: [ProductVariant!]!
     modifierGroups: [ProductModifierGroup!]!
@@ -932,7 +977,7 @@ input CreateProductInput {
     sugarsGrams: Float!
     fiberGrams: Float!
     saltGrams: Float!
-    standardDose: Float!
+    standardDose: Float @deprecated(reason: "Use ProductVariant.weight instead.")
     photos: JSON!
     tags: JSON!
     chapters: [ID!]!
@@ -956,7 +1001,7 @@ input UpdateProductInput {
     sugarsGrams: Float
     fiberGrams: Float
     saltGrams: Float
-    standardDose: Float
+    standardDose: Float @deprecated(reason: "Use ProductVariant.weight instead.")
     photos: JSON
     tags: JSON
     chapters: [ID!]
@@ -1208,6 +1253,7 @@ type Query {
         toDate: String
     ): [ProductionOrder!]!
     reorderPoints(locationId: ID, productId: ID): [ReorderPoint!]!
+    procurementPlan(filter: ProcurementPlanFilterInput!): ProcurementPlanResult!
     costSettings: CostSettings!
     getPublicProductsWithStock(locationId: String): [PublicProduct!]!
     orders(input: SearchOrderInput): [Order!]
